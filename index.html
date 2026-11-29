@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090909">
-<title>Animal Morph | WebGL Particle Universe</title>
+<title>Midnight Orange — Particle Universe</title>
 
 <style>
 * {
@@ -41,15 +41,14 @@ canvas {
 }
 
 .brand h1 {
-  font-size: 15px;
+  font-size: 14px;
   letter-spacing: 5px;
-  font-weight: 700;
 }
 
 .brand p {
-  margin-top: 8px;
-  font-size: 10px;
   color: #ff9d42;
+  font-size: 10px;
+  margin-top: 8px;
   letter-spacing: 3px;
 }
 
@@ -66,10 +65,9 @@ canvas {
 }
 
 .animal-info h2 {
-  font-size: clamp(30px, 5vw, 54px);
+  font-size: clamp(30px, 5vw, 52px);
   font-weight: 500;
   margin-top: 7px;
-  text-transform: uppercase;
   letter-spacing: 4px;
 }
 
@@ -77,7 +75,6 @@ canvas {
   color: #888;
   font-size: 11px;
   margin-top: 9px;
-  letter-spacing: 1px;
 }
 
 .controls {
@@ -90,10 +87,10 @@ canvas {
 }
 
 button {
-  background: rgba(255, 106, 0, 0.08);
-  border: 1px solid rgba(255, 106, 0, 0.45);
+  background: rgba(255,106,0,.08);
+  border: 1px solid rgba(255,106,0,.45);
   color: #ff9d42;
-  padding: 13px 19px;
+  padding: 13px 18px;
   cursor: pointer;
   font-size: 10px;
   letter-spacing: 2px;
@@ -103,16 +100,6 @@ button {
 button:hover {
   background: #ff6a00;
   color: #090909;
-  box-shadow: 0 0 25px rgba(255,106,0,.3);
-}
-
-.hint {
-  position: absolute;
-  right: 35px;
-  top: 35px;
-  color: #777;
-  font-size: 10px;
-  letter-spacing: 2px;
 }
 
 @media(max-width:600px) {
@@ -120,7 +107,6 @@ button:hover {
   .animal-info { left: 20px; bottom: 105px; }
   .controls { left: 20px; right: 20px; bottom: 25px; }
   .controls button { flex: 1; padding: 13px 5px; }
-  .hint { display: none; }
 }
 </style>
 </head>
@@ -128,14 +114,9 @@ button:hover {
 <body>
 
 <div id="ui">
-
   <div class="brand">
     <h1>PARTICLE UNIVERSE</h1>
     <p>WEBGL / MORPH ENGINE</p>
-  </div>
-
-  <div class="hint">
-    INTERACTIVE 3D EXPERIENCE
   </div>
 
   <div class="animal-info">
@@ -148,7 +129,6 @@ button:hover {
     <button id="next">NEXT ANIMAL ↗</button>
     <button id="auto">AUTO: ON</button>
   </div>
-
 </div>
 
 <script type="importmap">
@@ -163,98 +143,87 @@ button:hover {
 
 import * as THREE from 'three';
 
-// ========================================
+// ======================================
 // CONFIGURATION
-// ========================================
+// ======================================
 
 const CONFIG = {
   count: 1100,
-  morphDuration: 2.8,
-  holdDuration: 3.8,
-  connectionCount: 3,
-  connectionDistance: 4.0,
-  particleSize: 3.2,
+  morphDuration: 3,
+  holdDuration: 4,
+  connectionDistance: 3.7,
   orange: 0xFF7900,
+  bright: 0xFFAD55,
   background: 0x090909
 };
 
-// ========================================
-// ANIMAL SILHOUETTES
-// ========================================
+// ======================================
+// ANIMAL SHAPES
+// ======================================
 
 const animals = [
-
 {
   name: "WOLF",
-  description: "Instinct. Strength. Freedom.",
+  description: "INSTINCT / STRENGTH / FREEDOM",
   paths: [
     "M65 275 L25 215 L75 235 L115 180 L155 200 L215 175 L300 175 L370 195 L430 180 L480 150 L510 95 L550 120 L570 165 L650 185 L710 220 L750 220 L720 260 L670 270 L640 330 L625 410 L595 410 L590 315 L540 310 L510 405 L480 405 L480 310 L320 315 L300 405 L270 405 L270 305 L175 305 L160 405 L130 405 L125 290 L95 290 Z"
   ]
 },
-
 {
   name: "EAGLE",
-  description: "Power. Vision. Precision.",
+  description: "POWER / VISION / PRECISION",
   paths: [
-    "M400 205 L350 170 L300 145 L250 100 L200 80 L230 140 L150 100 L180 170 L90 145 L140 210 L35 190 L105 260 L190 280 L270 255 L345 290 L400 420 L455 290 L530 255 L610 280 L695 260 L765 190 L660 210 L710 145 L620 170 L650 100 L570 140 L600 80 L500 145 L450 170 Z",
-    "M400 175 L370 220 L400 270 L430 220 Z"
+    "M400 205 L350 170 L300 145 L250 100 L200 80 L230 140 L150 100 L180 170 L90 145 L140 210 L35 190 L105 260 L190 280 L270 255 L345 290 L400 420 L455 290 L530 255 L610 280 L695 260 L765 190 L660 210 L710 145 L620 170 L650 100 L570 140 L600 80 L500 145 L450 170 Z"
   ]
 },
-
 {
   name: "LION",
-  description: "Courage. Power. Leadership.",
+  description: "COURAGE / POWER / LEADERSHIP",
   paths: [
     "M65 265 L110 200 L175 160 L250 135 L330 145 L380 185 L450 180 L500 155 L550 175 L600 205 L650 205 L700 235 L750 250 L710 280 L675 285 L650 340 L635 410 L605 410 L600 320 L545 315 L515 405 L485 405 L485 315 L350 320 L325 405 L295 405 L295 315 L190 310 L175 405 L145 405 L140 295 L105 295 Z"
   ]
 },
-
 {
   name: "FOX",
-  description: "Intelligence. Agility. Curiosity.",
+  description: "INTELLIGENCE / AGILITY / CURIOSITY",
   paths: [
     "M70 275 L20 170 L115 215 L180 185 L260 185 L340 205 L430 200 L495 165 L550 95 L590 145 L650 170 L710 205 L770 225 L725 265 L680 270 L645 325 L630 405 L600 405 L595 315 L540 310 L515 405 L485 405 L480 310 L320 315 L295 405 L265 405 L265 305 L175 305 L155 405 L125 405 L125 290 Z"
   ]
 },
-
 {
   name: "BUTTERFLY",
-  description: "Transformation. Beauty. Evolution.",
+  description: "TRANSFORMATION / BEAUTY / EVOLUTION",
   paths: [
     "M400 250 C330 100 160 30 65 90 C10 145 85 275 340 310 C120 300 85 420 165 450 C270 465 360 365 400 280 Z",
     "M400 250 C470 100 640 30 735 90 C790 145 715 275 460 310 C680 300 715 420 635 450 C530 465 440 365 400 280 Z",
     "M380 110 L420 110 L430 390 L400 440 L370 390 Z"
   ]
 },
-
 {
   name: "SHARK",
-  description: "Speed. Precision. Control.",
+  description: "SPEED / PRECISION / CONTROL",
   paths: [
     "M40 260 L155 220 L280 195 L360 190 L410 55 L475 190 L565 215 L650 180 L750 110 L720 245 L760 375 L650 305 L555 300 L470 325 L420 445 L360 320 L255 310 L155 300 Z"
   ]
 },
-
 {
   name: "DEER",
-  description: "Grace. Awareness. Nature.",
+  description: "GRACE / AWARENESS / NATURE",
   paths: [
     "M100 260 L155 215 L240 190 L340 200 L415 190 L490 205 L535 175 L575 165 L620 190 L680 210 L715 240 L680 265 L640 270 L620 330 L615 410 L590 410 L585 315 L530 310 L505 410 L480 410 L475 310 L340 315 L320 410 L295 410 L290 310 L205 305 L190 410 L165 410 L160 285 Z",
     "M565 180 L535 100 L555 135 L570 50 L585 135 L630 75 L610 155 L670 115 L625 175 Z"
   ]
 },
-
 {
   name: "HORSE",
-  description: "Freedom. Motion. Energy.",
+  description: "FREEDOM / MOTION / ENERGY",
   paths: [
     "M75 265 L25 200 L105 225 L165 185 L270 180 L360 190 L420 175 L475 130 L525 145 L555 195 L640 205 L710 230 L750 260 L700 280 L655 275 L640 340 L625 415 L600 415 L595 320 L550 310 L520 415 L490 415 L485 310 L350 315 L325 415 L295 415 L290 310 L200 305 L185 415 L155 415 L155 290 Z"
   ]
 },
-
 {
   name: "OWL",
-  description: "Wisdom. Focus. Mystery.",
+  description: "WISDOM / FOCUS / MYSTERY",
   paths: [
     "M400 50 L330 115 L250 100 L180 155 L155 260 L200 355 L275 420 L400 460 L525 420 L600 355 L645 260 L620 155 L550 100 L470 115 Z",
     "M200 180 L280 135 L355 210 L300 290 L220 270 Z",
@@ -262,44 +231,40 @@ const animals = [
     "M365 285 L400 340 L435 285 Z"
   ]
 },
-
 {
   name: "DRAGON",
-  description: "Imagination. Power. Legend.",
+  description: "IMAGINATION / POWER / LEGEND",
   paths: [
     "M70 280 L20 205 L120 235 L210 210 L300 190 L380 200 L440 175 L500 185 L560 150 L610 165 L655 205 L730 220 L780 250 L720 275 L675 275 L640 325 L625 410 L600 410 L595 315 L540 310 L510 410 L480 410 L475 310 L340 315 L320 410 L290 410 L285 310 L190 305 L170 410 L140 410 L140 285 Z",
     "M330 185 L250 70 L380 140 L430 50 L450 180 Z",
     "M550 180 L630 90 L605 190 Z"
   ]
 }
-
 ];
 
-// ========================================
-// SVG TO PARTICLE TARGET
-// ========================================
+// ======================================
+// SVG PARTICLE SAMPLING
+// ======================================
 
-const WIDTH = 800;
-const HEIGHT = 500;
+const W = 800;
+const H = 500;
+const N = CONFIG.count;
 
-function createAnimalTarget(animal) {
+function createTarget(animal) {
 
   return new Promise((resolve, reject) => {
 
     const svg = `
       <svg xmlns="http://www.w3.org/2000/svg"
-           width="${WIDTH}"
-           height="${HEIGHT}"
-           viewBox="0 0 ${WIDTH} ${HEIGHT}">
-
+           width="${W}" height="${H}"
+           viewBox="0 0 ${W} ${H}">
         <g fill="white" stroke="white"
            stroke-width="3"
            stroke-linejoin="round">
-          ${animal.paths.map(path =>
-            `<path d="${path}"/>`
+          ${animal.paths.map(
+            path => `<path d="${path}"/>`
           ).join("")}
         </g>
-
       </svg>
     `;
 
@@ -308,67 +273,48 @@ function createAnimalTarget(animal) {
     image.onload = () => {
 
       const canvas = document.createElement('canvas');
-
-      canvas.width = WIDTH;
-      canvas.height = HEIGHT;
+      canvas.width = W;
+      canvas.height = H;
 
       const ctx = canvas.getContext('2d');
-
       ctx.drawImage(image, 0, 0);
 
-      const data = ctx.getImageData(
-        0, 0, WIDTH, HEIGHT
-      ).data;
+      const data = ctx.getImageData(0, 0, W, H).data;
+      const pixels = [];
 
-      const available = [];
+      for (let y = 0; y < H; y += 2) {
+        for (let x = 0; x < W; x += 2) {
 
-      for (let y = 0; y < HEIGHT; y += 2) {
-
-        for (let x = 0; x < WIDTH; x += 2) {
-
-          const index = (y * WIDTH + x) * 4;
-
-          if (data[index + 3] > 100) {
-            available.push([x, y]);
+          if (data[(y * W + x) * 4 + 3] > 100) {
+            pixels.push([x, y]);
           }
 
         }
-
       }
 
-      if (!available.length) {
-        reject(new Error("Could not create animal silhouette"));
+      if (!pixels.length) {
+        reject(new Error("Empty animal silhouette"));
         return;
       }
 
-      const target = new Float32Array(
-        CONFIG.count * 3
-      );
+      const target = new Float32Array(N * 3);
 
-      for (let i = 0; i < CONFIG.count; i++) {
+      for (let i = 0; i < N; i++) {
 
-        const pixel = available[
-          Math.floor(Math.random() * available.length)
+        const pixel = pixels[
+          Math.floor(Math.random() * pixels.length)
         ];
-
-        const x = pixel[0];
-        const y = pixel[1];
 
         const index = i * 3;
 
-        // 3D depth variation
-
-        const depth =
-          (Math.random() - 0.5) * 3.5 +
-          Math.sin(x * 0.025) * 0.55;
-
         target[index] =
-          (x / WIDTH - 0.5) * 27;
+          (pixel[0] / W - 0.5) * 27;
 
         target[index + 1] =
-          (0.5 - y / HEIGHT) * 16.8;
+          (0.5 - pixel[1] / H) * 16.8;
 
-        target[index + 2] = depth;
+        target[index + 2] =
+          (Math.random() - 0.5) * 3.5;
 
       }
 
@@ -377,7 +323,7 @@ function createAnimalTarget(animal) {
     };
 
     image.onerror = () => reject(
-      new Error("Animal SVG could not load")
+      new Error("Animal SVG failed")
     );
 
     image.src =
@@ -388,21 +334,16 @@ function createAnimalTarget(animal) {
 
 }
 
-// ========================================
+// ======================================
 // THREE.JS SCENE
-// ========================================
+// ======================================
 
 const scene = new THREE.Scene();
 
-scene.background = new THREE.Color(
-  CONFIG.background
-);
+scene.background = new THREE.Color(CONFIG.background);
 
 const camera = new THREE.PerspectiveCamera(
-  55,
-  innerWidth / innerHeight,
-  0.1,
-  200
+  55, innerWidth / innerHeight, 0.1, 200
 );
 
 camera.position.set(0, 0, 36);
@@ -412,39 +353,26 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: "high-performance"
 });
 
-renderer.setPixelRatio(
-  Math.min(devicePixelRatio, 2)
-);
-
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 
 document.body.appendChild(renderer.domElement);
 
-// ========================================
-// PARTICLE SYSTEM
-// ========================================
-
-const N = CONFIG.count;
+// ======================================
+// ANIMAL PARTICLES
+// ======================================
 
 const positions = new Float32Array(N * 3);
-
-const startingPositions = new Float32Array(N * 3);
-
 const fromPositions = new Float32Array(N * 3);
-
 const velocities = [];
 
 for (let i = 0; i < N; i++) {
 
-  const index = i * 3;
+  const k = i * 3;
 
-  positions[index] = (Math.random() - 0.5) * 32;
-  positions[index + 1] = (Math.random() - 0.5) * 20;
-  positions[index + 2] = (Math.random() - 0.5) * 12;
-
-  startingPositions[index] = positions[index];
-  startingPositions[index + 1] = positions[index + 1];
-  startingPositions[index + 2] = positions[index + 2];
+  positions[k] = (Math.random() - 0.5) * 32;
+  positions[k + 1] = (Math.random() - 0.5) * 20;
+  positions[k + 2] = (Math.random() - 0.5) * 12;
 
   velocities.push({
     x: (Math.random() - 0.5) * 0.012,
@@ -463,40 +391,29 @@ const particleAttribute = new THREE.BufferAttribute(
 particleAttribute.setUsage(THREE.DynamicDrawUsage);
 
 particleGeometry.setAttribute(
-  'position',
-  particleAttribute
+  'position', particleAttribute
 );
 
-// ========================================
-// GLOWING PARTICLE SHADER
-// ========================================
+// ======================================
+// GLOWING GLSL PARTICLES
+// ======================================
 
 const particleMaterial = new THREE.ShaderMaterial({
 
   transparent: true,
-
   depthWrite: false,
-
   blending: THREE.AdditiveBlending,
 
   uniforms: {
     uPixelRatio: {
       value: renderer.getPixelRatio()
     },
-
-    uSize: {
-      value: CONFIG.particleSize
-    },
-
-    uTime: {
-      value: 0
-    }
+    uSize: { value: 3.2 }
   },
 
   vertexShader: `
     uniform float uPixelRatio;
     uniform float uSize;
-    uniform float uTime;
 
     varying float vDepth;
 
@@ -505,8 +422,7 @@ const particleMaterial = new THREE.ShaderMaterial({
       vec4 mvPosition =
         modelViewMatrix * vec4(position, 1.0);
 
-      gl_Position =
-        projectionMatrix * mvPosition;
+      gl_Position = projectionMatrix * mvPosition;
 
       float depth =
         180.0 / max(1.0, -mvPosition.z);
@@ -532,32 +448,20 @@ const particleMaterial = new THREE.ShaderMaterial({
     void main() {
 
       vec2 uv = gl_PointCoord - vec2(0.5);
-
       float d = length(uv);
 
-      float core =
-        1.0 - smoothstep(0.04, 0.20, d);
+      float core = 1.0 - smoothstep(0.04, 0.20, d);
+      float glow = exp(-d * 9.0) * 0.5;
 
-      float glow =
-        exp(-d * 9.0) * 0.5;
-
-      float alpha =
-        (core + glow) * vDepth;
-
-      vec3 orange = vec3(
-        1.0,
-        0.34,
-        0.015
-      );
+      vec3 orange = vec3(1.0, 0.34, 0.015);
 
       gl_FragColor = vec4(
         orange,
-        alpha
+        (core + glow) * vDepth
       );
 
     }
   `
-
 });
 
 const particleSystem = new THREE.Points(
@@ -567,15 +471,13 @@ const particleSystem = new THREE.Points(
 
 scene.add(particleSystem);
 
-// ========================================
-// INTERCONNECTED NETWORK
-// ========================================
+// ======================================
+// ANIMAL NETWORK CONNECTIONS
+// ======================================
 
-const MAX_EDGES = N * CONFIG.connectionCount;
+const MAX_EDGES = N * 3;
 
-const linePositions = new Float32Array(
-  MAX_EDGES * 6
-);
+const linePositions = new Float32Array(MAX_EDGES * 6);
 
 const lineGeometry = new THREE.BufferGeometry();
 
@@ -585,55 +487,120 @@ const lineAttribute = new THREE.BufferAttribute(
 
 lineAttribute.setUsage(THREE.DynamicDrawUsage);
 
-lineGeometry.setAttribute(
-  'position',
-  lineAttribute
-);
+lineGeometry.setAttribute('position', lineAttribute);
 
 const lineMaterial = new THREE.LineBasicMaterial({
-
   color: CONFIG.orange,
-
   transparent: true,
-
   opacity: 0.27,
-
   blending: THREE.AdditiveBlending,
-
   depthWrite: false
-
 });
 
 const network = new THREE.LineSegments(
-  lineGeometry,
-  lineMaterial
+  lineGeometry, lineMaterial
 );
 
 network.frustumCulled = false;
 
 scene.add(network);
 
-// ========================================
-// ANIMATION STATE
-// ========================================
+// ======================================
+// BOTTOM 3D PARTICLE WAVE
+// ======================================
+
+const waveGroup = new THREE.Group();
+
+scene.add(waveGroup);
+
+const WAVE_COLS = 100;
+const WAVE_ROWS = 23;
+
+const waveCount = WAVE_COLS * WAVE_ROWS;
+
+const wavePositions = new Float32Array(
+  waveCount * 3
+);
+
+const waveGeometry = new THREE.BufferGeometry();
+
+const waveAttribute = new THREE.BufferAttribute(
+  wavePositions, 3
+);
+
+waveAttribute.setUsage(THREE.DynamicDrawUsage);
+
+waveGeometry.setAttribute('position', waveAttribute);
+
+const waveMaterial = new THREE.PointsMaterial({
+  color: CONFIG.bright,
+  size: 0.15,
+  transparent: true,
+  opacity: 0.85,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  sizeAttenuation: true
+});
+
+const wavePoints = new THREE.Points(
+  waveGeometry, waveMaterial
+);
+
+waveGroup.add(wavePoints);
+
+// WAVE CONNECTIONS
+
+const WAVE_EDGES =
+  WAVE_ROWS * (WAVE_COLS - 1) +
+  WAVE_COLS * (WAVE_ROWS - 1);
+
+const waveLinePositions = new Float32Array(
+  WAVE_EDGES * 6
+);
+
+const waveLineGeometry = new THREE.BufferGeometry();
+
+const waveLineAttribute = new THREE.BufferAttribute(
+  waveLinePositions, 3
+);
+
+waveLineAttribute.setUsage(THREE.DynamicDrawUsage);
+
+waveLineGeometry.setAttribute(
+  'position', waveLineAttribute
+);
+
+const waveLineMaterial = new THREE.LineBasicMaterial({
+  color: CONFIG.orange,
+  transparent: true,
+  opacity: 0.25,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+});
+
+const waveLines = new THREE.LineSegments(
+  waveLineGeometry, waveLineMaterial
+);
+
+waveLines.frustumCulled = false;
+
+waveGroup.add(waveLines);
+
+waveGroup.position.set(0, -11, 2);
+
+// ======================================
+// ANIMAL MORPH STATE
+// ======================================
 
 const clock = new THREE.Clock();
 
 let targets = [];
-
 let activeIndex = -1;
-
 let isMorphing = false;
-
 let autoPlay = true;
-
 let morphStart = 0;
-
 let nextCycleAt = 2.5;
-
 let pulse = 0;
-
-const M = CONFIG.morphDuration;
 
 const label = document.getElementById('animalName');
 const counter = document.getElementById('counter');
@@ -646,13 +613,13 @@ function morphTo(index) {
   fromPositions.set(positions);
 
   activeIndex = index;
-
   morphStart = clock.getElapsedTime();
-
   isMorphing = true;
 
   nextCycleAt =
-    morphStart + M + CONFIG.holdDuration;
+    morphStart +
+    CONFIG.morphDuration +
+    CONFIG.holdDuration;
 
   label.textContent = animals[index].name;
 
@@ -661,48 +628,36 @@ function morphTo(index) {
     ' / ' +
     String(animals.length).padStart(2, '0');
 
-  description.textContent =
-    animals[index].description;
+  description.textContent = animals[index].description;
 
   pulse = 1;
 
 }
 
-// ========================================
+// ======================================
 // MOUSE PARALLAX
-// ========================================
-
-const mouse = new THREE.Vector2();
+// ======================================
 
 let targetX = 0;
 let targetY = 0;
 
-window.addEventListener('pointermove', (event) => {
+window.addEventListener('pointermove', (e) => {
 
-  mouse.x =
-    (event.clientX / innerWidth - 0.5) * 2;
+  targetX =
+    ((e.clientX / innerWidth) - 0.5) * 5;
 
-  mouse.y =
-    (event.clientY / innerHeight - 0.5) * 2;
-
-  targetX = mouse.x * 3.5;
-  targetY = mouse.y * 2.5;
+  targetY =
+    -((e.clientY / innerHeight) - 0.5) * 3;
 
 });
 
-window.addEventListener('pointerdown', () => {
-  pulse = 1;
-});
-
-// ========================================
-// CONTROLS
-// ========================================
+// ======================================
+// BUTTONS
+// ======================================
 
 document.getElementById('next').addEventListener(
   'click',
-  () => {
-    morphTo(activeIndex + 1);
-  }
+  () => morphTo(activeIndex + 1)
 );
 
 const autoButton = document.getElementById('auto');
@@ -720,29 +675,100 @@ autoButton.addEventListener('click', () => {
 
 });
 
-// ========================================
-// NETWORK CONNECTION CALCULATION
-// ========================================
+// ======================================
+// UPDATE BOTTOM WAVE
+// ======================================
+
+function updateBottomWave(time) {
+
+  let lineIndex = 0;
+
+  for (let y = 0; y < WAVE_ROWS; y++) {
+
+    for (let x = 0; x < WAVE_COLS; x++) {
+
+      const index = y * WAVE_COLS + x;
+      const i = index * 3;
+
+      const px = (x - WAVE_COLS / 2) * 0.43;
+      const pz = (y - WAVE_ROWS / 2) * 0.43;
+
+      const wave1 =
+        Math.sin(px * 0.24 + time * 0.8) * 1.1;
+
+      const wave2 =
+        Math.cos(pz * 0.35 + time * 0.6) * 0.65;
+
+      const wave3 =
+        Math.sin((px + pz) * 0.16 + time) * 0.4;
+
+      const py = wave1 + wave2 + wave3;
+
+      wavePositions[i] = px;
+      wavePositions[i + 1] = py;
+      wavePositions[i + 2] = pz;
+
+      // HORIZONTAL CONNECTION
+
+      if (x < WAVE_COLS - 1) {
+
+        const next = i + 3;
+
+        waveLinePositions[lineIndex++] = px;
+        waveLinePositions[lineIndex++] = py;
+        waveLinePositions[lineIndex++] = pz;
+
+        waveLinePositions[lineIndex++] = wavePositions[next];
+        waveLinePositions[lineIndex++] = wavePositions[next + 1];
+        waveLinePositions[lineIndex++] = wavePositions[next + 2];
+
+      }
+
+      // DEPTH CONNECTION
+
+      if (y < WAVE_ROWS - 1) {
+
+        const next = (index + WAVE_COLS) * 3;
+
+        waveLinePositions[lineIndex++] = px;
+        waveLinePositions[lineIndex++] = py;
+        waveLinePositions[lineIndex++] = pz;
+
+        waveLinePositions[lineIndex++] = wavePositions[next];
+        waveLinePositions[lineIndex++] = wavePositions[next + 1];
+        waveLinePositions[lineIndex++] = wavePositions[next + 2];
+
+      }
+
+    }
+
+  }
+
+  waveAttribute.needsUpdate = true;
+  waveLineAttribute.needsUpdate = true;
+
+}
+
+// ======================================
+// UPDATE ANIMAL CONNECTIONS
+// ======================================
 
 function updateConnections() {
 
   let edgeCount = 0;
 
   const limitSq =
-    CONFIG.connectionDistance *
-    CONFIG.connectionDistance;
+    CONFIG.connectionDistance ** 2;
 
   for (let i = 0; i < N; i++) {
 
     const a = i * 3;
 
-    let d1 = Infinity;
-    let d2 = Infinity;
-    let d3 = Infinity;
-
-    let j1 = -1;
-    let j2 = -1;
-    let j3 = -1;
+    let nearest = [
+      [Infinity, -1],
+      [Infinity, -1],
+      [Infinity, -1]
+    ];
 
     for (let j = 0; j < N; j++) {
 
@@ -754,38 +780,32 @@ function updateConnections() {
       const dy = positions[a + 1] - positions[b + 1];
       const dz = positions[a + 2] - positions[b + 2];
 
-      const distance = dx*dx + dy*dy + dz*dz;
+      const d = dx*dx + dy*dy + dz*dz;
 
-      if (distance < d1) {
+      if (d < nearest[0][0]) {
 
-        d3 = d2; j3 = j2;
-        d2 = d1; j2 = j1;
-        d1 = distance; j1 = j;
+        nearest[2] = nearest[1];
+        nearest[1] = nearest[0];
+        nearest[0] = [d, j];
 
-      } else if (distance < d2) {
+      } else if (d < nearest[1][0]) {
 
-        d3 = d2; j3 = j2;
-        d2 = distance; j2 = j;
+        nearest[2] = nearest[1];
+        nearest[1] = [d, j];
 
-      } else if (distance < d3) {
+      } else if (d < nearest[2][0]) {
 
-        d3 = distance; j3 = j;
+        nearest[2] = [d, j];
 
       }
 
     }
 
-    const nearest = [
-      [j1, d1],
-      [j2, d2],
-      [j3, d3]
-    ];
-
-    for (const [j, distance] of nearest) {
+    for (const [distance, j] of nearest) {
 
       if (
-        j < 0 ||
         j <= i ||
+        j < 0 ||
         distance > limitSq
       ) continue;
 
@@ -812,9 +832,9 @@ function updateConnections() {
 
 }
 
-// ========================================
+// ======================================
 // MAIN ANIMATION
-// ========================================
+// ======================================
 
 function animate() {
 
@@ -822,28 +842,24 @@ function animate() {
 
   const time = clock.getElapsedTime();
 
-  // START NEXT ANIMAL
+  // AUTO ANIMAL TRANSITIONS
 
   if (
     autoPlay &&
     !isMorphing &&
     time >= nextCycleAt
   ) {
-
     morphTo(activeIndex + 1);
-
   }
 
-  // MORPHING
+  // ANIMAL MORPHING
 
   if (isMorphing) {
 
     const progress = Math.min(
-      (time - morphStart) / M,
+      (time - morphStart) / CONFIG.morphDuration,
       1
     );
-
-    // Smooth cubic interpolation
 
     const eased =
       progress * progress * (3 - 2 * progress);
@@ -864,7 +880,7 @@ function animate() {
 
   }
 
-  // INITIAL FLOATING NETWORK
+  // INITIAL PARTICLE WEB
 
   else if (activeIndex === -1) {
 
@@ -885,7 +901,7 @@ function animate() {
 
   }
 
-  // SUBTLE ANIMAL BREATHING
+  // SUBTLE ANIMAL MOVEMENT
 
   else {
 
@@ -911,16 +927,13 @@ function animate() {
 
   particleAttribute.needsUpdate = true;
 
-  // NETWORK
+  // ANIMAL NETWORK
 
   updateConnections();
 
-  lineMaterial.opacity =
-    0.22 + Math.sin(time * 1.5) * 0.045 + pulse * 0.12;
+  // BOTTOM WAVE
 
-  particleMaterial.uniforms.uTime.value = time;
-
-  pulse *= 0.95;
+  updateBottomWave(time);
 
   // CAMERA
 
@@ -932,15 +945,20 @@ function animate() {
 
   camera.lookAt(0, 0, 0);
 
-  // RENDER
+  // GLOW PULSE
+
+  pulse *= 0.95;
+
+  lineMaterial.opacity =
+    0.22 + pulse * 0.12;
 
   renderer.render(scene, camera);
 
 }
 
-// ========================================
-// LOAD ALL ANIMALS
-// ========================================
+// ======================================
+// LOAD ANIMALS
+// ======================================
 
 async function init() {
 
@@ -952,7 +970,7 @@ async function init() {
   try {
 
     targets = await Promise.all(
-      animals.map(animal => createAnimalTarget(animal))
+      animals.map(animal => createTarget(animal))
     );
 
     label.textContent = "PARTICLE WEB";
@@ -969,15 +987,15 @@ async function init() {
     label.textContent = "LOAD ERROR";
 
     description.textContent =
-      "Could not generate animal formations.";
+      "Could not load animal formations.";
 
   }
 
 }
 
-// ========================================
-// RESPONSIVE RESIZE
-// ========================================
+// ======================================
+// RESIZE
+// ======================================
 
 window.addEventListener('resize', () => {
 
@@ -996,6 +1014,7 @@ window.addEventListener('resize', () => {
 
 });
 
+// START
 init();
 
 </script>
