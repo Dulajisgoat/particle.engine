@@ -1,12 +1,66 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090909">
-<title>Midnight Orange — Particle Universe</title>
+<meta name="description" content="Particle Engine — a browser-based particle studio. Shape ideas with particles: living formations, a particle Earth, waves, orbits and your own words, rendered locally in your browser.">
+<title>Particle Engine — Shape ideas with particles</title>
+
+<script>
+  /* Boot watchdog: if the module never boots (CDN down, script error),
+     reveal the static fallback so the page still explains itself. */
+  window.__peBootTimer = window.setTimeout(function () {
+    if (!window.__peBooted) {
+      document.documentElement.classList.add('boot-failed');
+    }
+  }, 12000);
+</script>
 
 <style>
+/* ============================================
+   DESIGN TOKENS
+   ============================================ */
+
+:root {
+  --bg: #090909;
+  --canvas-bg: #090909;
+  --surface: rgba(19, 16, 13, 0.94);
+  --surface-raised: rgba(26, 22, 18, 0.96);
+  --border: rgba(255, 226, 196, 0.10);
+  --border-strong: rgba(255, 121, 0, 0.42);
+  --text: #f2ede8;
+  --text-dim: #8f8a83;
+  --text-faint: #5d5952;
+  --accent: #ff7900;
+  --accent-soft: #ffad55;
+  --accent-ink: #ff9d42;
+  --accent-bg: rgba(255, 121, 0, 0.10);
+  --track: rgba(255, 226, 196, 0.14);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --radius: 10px;
+  --radius-sm: 6px;
+  --font: "Inter", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+}
+
+:root[data-theme="light"] {
+  --bg: #f4efe6;
+  --canvas-bg: #f4efe6;
+  --surface: rgba(250, 246, 238, 0.95);
+  --surface-raised: rgba(255, 252, 246, 0.98);
+  --border: rgba(43, 32, 22, 0.16);
+  --border-strong: rgba(197, 90, 0, 0.55);
+  --text: #221c15;
+  --text-dim: #6f6659;
+  --text-faint: #a39a8c;
+  --accent: #e56700;
+  --accent-soft: #b96a1f;
+  --accent-ink: #b25400;
+  --accent-bg: rgba(229, 103, 0, 0.10);
+  --track: rgba(43, 32, 22, 0.18);
+  --shadow: 0 10px 30px rgba(70, 50, 25, 0.14);
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -17,117 +71,1130 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #090909;
-  font-family: Inter, Arial, sans-serif;
+  background: var(--bg);
+  font-family: var(--font);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
 }
 
-canvas {
+body.dragging, body.dragging * { cursor: grabbing; }
+
+canvas.stage {
   display: block;
-}
-
-#ui {
   position: fixed;
   inset: 0;
-  z-index: 5;
+  z-index: 0;
+}
+
+/* ============================================
+   STUDIO SHELL
+   ============================================ */
+
+#app {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
   pointer-events: none;
-  color: #f2ede8;
+  opacity: 0;
+  transition: opacity 0.6s ease;
 }
 
-.brand {
+#app.in { opacity: 1; }
+
+/* ---------- Top bar ---------- */
+
+.topbar {
   position: absolute;
-  top: 30px;
-  left: 35px;
-}
-
-.brand h1 {
-  font-size: 14px;
-  letter-spacing: 5px;
-}
-
-.brand p {
-  color: #ff9d42;
-  font-size: 10px;
-  margin-top: 8px;
-  letter-spacing: 3px;
-}
-
-.animal-info {
-  position: absolute;
-  left: 35px;
-  bottom: 38px;
-}
-
-.animal-info small {
-  color: #ff7900;
-  letter-spacing: 4px;
-  font-size: 10px;
-}
-
-.animal-info h2 {
-  font-size: clamp(30px, 5vw, 52px);
-  font-weight: 500;
-  margin-top: 7px;
-  letter-spacing: 4px;
-}
-
-.animal-info p {
-  color: #888;
-  font-size: 11px;
-  margin-top: 9px;
-}
-
-.controls {
-  position: absolute;
-  bottom: 40px;
-  right: 35px;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50px;
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 14px;
+  padding: 0 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
   pointer-events: auto;
 }
 
-button {
-  background: rgba(255,106,0,.08);
-  border: 1px solid rgba(255,106,0,.45);
-  color: #ff9d42;
-  padding: 13px 18px;
-  cursor: pointer;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+  flex: none;
+}
+
+.brand-name {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  white-space: nowrap;
+}
+
+.brand-sub {
+  font-size: 9px;
+  letter-spacing: 2.5px;
+  color: var(--accent-ink);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 3px 6px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.topbar-spacer { flex: 1; }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   font-size: 10px;
+  letter-spacing: 1.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: status-pulse 2.2s ease-in-out infinite;
+}
+
+.status.paused .status-dot {
+  background: var(--text-faint);
+  animation: none;
+}
+
+@keyframes status-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* ---------- Shared button styles ---------- */
+
+.btn {
+  appearance: none;
+  font-family: var(--font);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  color: var(--accent-ink);
+  background: var(--accent-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 9px 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #140c05;
+}
+
+:root[data-theme="light"] .btn:hover { color: #fff7ec; }
+
+.btn:active { transform: translateY(1px); }
+
+.btn[aria-pressed="true"], .btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #140c05;
+}
+
+:root[data-theme="light"] .btn[aria-pressed="true"],
+:root[data-theme="light"] .btn.on { color: #fff7ec; }
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-dim);
+}
+
+.btn-ghost:hover {
+  background: var(--accent-bg);
+  border-color: var(--border-strong);
+  color: var(--accent-ink);
+}
+
+.btn-icon {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 8px;
+}
+
+.btn svg { flex: none; }
+
+.btn-wide { width: 100%; justify-content: center; }
+
+.btn:focus-visible,
+input:focus-visible,
+.switch input:focus-visible,
+.library-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Panels (library / inspector) ---------- */
+
+.panel {
+  position: absolute;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.panel-head {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+  color: var(--text-dim);
+  padding: 12px 14px 11px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+}
+
+.library {
+  left: 14px;
+  top: 64px;
+  bottom: 92px;
+  width: 228px;
+}
+
+.library-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px;
+}
+
+.library-group {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+  color: var(--text-faint);
+  padding: 11px 8px 5px;
+}
+
+.library-item {
+  appearance: none;
+  font-family: var(--font);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  font-size: 12px;
+  color: var(--text-dim);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.library-item .idx {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--text-faint);
+  width: 18px;
+  flex: none;
+}
+
+.library-item:hover { color: var(--text); background: var(--accent-bg); }
+
+.library-item.active {
+  color: var(--accent-soft);
+  background: var(--accent-bg);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.library-item.error { color: var(--text-faint); text-decoration: line-through; }
+
+.text-tool {
+  padding: 8px 8px 12px;
+  display: flex;
+  gap: 6px;
+}
+
+.text-tool input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font);
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+
+.text-tool input::placeholder { color: var(--text-faint); }
+
+.text-tool input:focus { border-color: var(--border-strong); }
+
+.text-tool .btn { padding: 8px 11px; }
+
+/* ---------- Inspector ---------- */
+
+.inspector {
+  right: 14px;
+  top: 64px;
+  width: 266px;
+  max-height: calc(100% - 160px);
+}
+
+.inspector-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+}
+
+.ctl-group { margin-bottom: 16px; }
+
+.ctl-group:last-child { margin-bottom: 2px; }
+
+.ctl-title {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+  color: var(--text-faint);
+  margin-bottom: 10px;
+}
+
+.ctl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-dim);
+  margin: 11px 0 6px;
+}
+
+.ctl-row output {
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+
+input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--track);
+  border-radius: 1px;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-top: -5px;
+  border: 2px solid var(--bg);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 2px;
+  background: var(--track);
+  border-radius: 1px;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--bg);
+}
+
+.seg {
+  display: flex;
+  gap: 4px;
+}
+
+.seg .btn {
+  flex: 1;
+  justify-content: center;
+  padding: 7px 4px;
+  font-size: 9px;
+  letter-spacing: 1.2px;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 0;
+  font-size: 11px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.switch input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--track);
+  border: 1px solid var(--border);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+  flex: none;
+}
+
+.switch input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  transition: left 0.18s ease, background 0.18s ease;
+}
+
+.switch input:checked {
+  background: var(--accent-bg);
+  border-color: var(--border-strong);
+}
+
+.switch input:checked::after {
+  left: 18px;
+  background: var(--accent);
+}
+
+.focus-note {
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+  margin: -2px 0 10px;
+}
+
+/* ---------- Use it for ---------- */
+
+.usecases { border-top: 1px solid var(--border); padding-top: 12px; }
+
+.usecases-toggle {
+  appearance: none;
+  font-family: var(--font);
+  background: none;
+  border: 0;
+  color: var(--text-dim);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  width: 100%;
+}
+
+.usecases-toggle:hover { color: var(--accent-ink); }
+
+.usecases-toggle svg { transition: transform 0.18s ease; }
+
+.usecases-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.usecases-list {
+  list-style: none;
+  margin-top: 10px;
+  display: none;
+}
+
+.usecases-toggle[aria-expanded="true"] + .usecases-list { display: block; }
+
+.usecases-list li {
+  margin-bottom: 10px;
+}
+
+.usecases-list strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+
+.usecases-list span {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+/* ---------- Stage HUD ---------- */
+
+.stage-hud {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  text-align: center;
+  max-width: min(560px, calc(100vw - 48px));
+  pointer-events: none;
+}
+
+.stage-hud small {
+  color: var(--accent-ink);
+  letter-spacing: 4px;
+  font-size: 10px;
+}
+
+.stage-hud h2 {
+  font-size: clamp(24px, 3.4vw, 40px);
+  font-weight: 500;
+  margin-top: 7px;
+  letter-spacing: 4px;
+  color: var(--text);
+}
+
+.stage-hud .hud-tag {
+  color: var(--text-dim);
+  font-size: 10px;
+  letter-spacing: 3px;
+  margin-top: 8px;
+}
+
+.stage-hud .hud-desc {
+  color: var(--text-dim);
+  font-size: 11.5px;
+  margin-top: 9px;
+  line-height: 1.5;
+}
+
+.stage-hud .hud-hint {
+  color: var(--text-faint);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  margin-top: 12px;
+}
+
+/* ---------- Action bar ---------- */
+
+.actionbar {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.actionbar .btn { padding: 10px 14px; }
+
+/* ---------- Focus HUD ---------- */
+
+.focus-hud {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 8px 10px 8px 18px;
+  pointer-events: auto;
+  box-shadow: var(--shadow);
+}
+
+.focus-hud[hidden] { display: none; }
+
+.focus-time {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  color: var(--accent-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-hud .state {
+  font-size: 9px;
   letter-spacing: 2px;
-  transition: .25s;
+  color: var(--text-faint);
 }
 
-button:hover {
-  background: #ff6a00;
-  color: #090909;
+.focus-hud .btn { padding: 7px 11px; font-size: 9px; }
+
+/* ---------- Toast ---------- */
+
+.toast {
+  position: absolute;
+  bottom: 158px;
+  left: 50%;
+  transform: translateX(-50%) translateY(8px);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  pointer-events: none;
+  max-width: min(420px, calc(100vw - 40px));
+  text-align: center;
 }
 
-@media(max-width:600px) {
-  .brand { left: 20px; top: 22px; }
-  .animal-info { left: 20px; bottom: 105px; }
-  .controls { left: 20px; right: 20px; bottom: 25px; }
-  .controls button { flex: 1; padding: 13px 5px; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---------- Loader ---------- */
+
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11vh 20px 7vh;
+  background: transparent;
+  pointer-events: none;
+  transition: opacity 0.7s ease;
+}
+
+#loader.done { opacity: 0; }
+
+#loader.gone { display: none; }
+
+.loader-brand {
+  text-align: center;
+}
+
+.loader-brand h1 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 6px;
+  color: var(--text);
+}
+
+.loader-brand p {
+  margin-top: 12px;
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--accent-ink);
+}
+
+.loader-tagline {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 14px;
+  letter-spacing: 1px;
+}
+
+.loader-bottom {
+  width: min(320px, 78vw);
+  text-align: center;
+}
+
+.loader-status {
+  font-size: 10.5px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  min-height: 16px;
+}
+
+.loader-bar {
+  margin-top: 12px;
+  height: 2px;
+  background: var(--track);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.loader-bar div {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+.loader-count {
+  margin-top: 9px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--text-faint);
+}
+
+/* ---------- Fallback ---------- */
+
+#fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  padding: 20px;
+}
+
+#fallback.show, html.boot-failed #fallback { display: flex; }
+
+html.boot-failed #loader { display: none; }
+
+.fallback-card {
+  max-width: 460px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 34px 32px;
+  text-align: center;
+}
+
+.fallback-card .fb-brand {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 4px;
+  color: var(--accent-ink);
+}
+
+.fallback-card h1 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  margin: 14px 0 10px;
+}
+
+.fallback-card p {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-dim);
+  margin-bottom: 12px;
+}
+
+.fallback-card .btn { margin-top: 10px; }
+
+/* ---------- Scrollbars ---------- */
+
+.library-scroll::-webkit-scrollbar,
+.inspector-scroll::-webkit-scrollbar { width: 8px; }
+
+.library-scroll::-webkit-scrollbar-thumb,
+.inspector-scroll::-webkit-scrollbar-thumb {
+  background: var(--track);
+  border-radius: 4px;
+}
+
+.library-scroll, .inspector-scroll { scrollbar-width: thin; scrollbar-color: var(--track) transparent; }
+
+/* ============================================
+   MOBILE LAYOUT (< 880px)
+   ============================================ */
+
+.mobile-only { display: none; }
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+  z-index: 20;
+}
+
+.scrim.show {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+@media (max-width: 880px) {
+
+  .mobile-only { display: inline-flex; }
+
+  .topbar { height: 46px; padding: 0 10px; gap: 8px; }
+  .brand-sub { display: none; }
+  .status { font-size: 9px; letter-spacing: 1px; }
+  .topbar .btn-wide, .topbar .focus-top { display: none; }
+
+  /* Library becomes a horizontal preset strip */
+  .library {
+    left: 0;
+    right: 0;
+    top: 46px;
+    bottom: auto;
+    width: auto;
+    height: 58px;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-top: 0;
+    box-shadow: none;
+  }
+
+  .library .panel-head { display: none; }
+
+  .library-scroll {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 10px 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .library-group {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    font-size: 8px;
+    letter-spacing: 1.5px;
+    padding: 0 2px;
+    flex: none;
+    transform: rotate(180deg);
+  }
+
+  .library-item {
+    width: auto;
+    flex: none;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    white-space: nowrap;
+    background: var(--surface-raised);
+    font-size: 11px;
+  }
+
+  .library-item .idx { display: none; }
+
+  .library-item.active { box-shadow: none; border-color: var(--accent); }
+
+  .text-tool { padding: 0 0 0 6px; flex: none; width: 208px; }
+
+  /* Inspector becomes a bottom drawer */
+  .inspector {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    max-height: min(72vh, 560px);
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+    transform: translateY(105%);
+    transition: transform 0.26s ease;
+    z-index: 21;
+  }
+
+  .inspector.open { transform: translateY(0); }
+
+  .drawer-grip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: none;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+
+  .drawer-grip .grip-bar {
+    width: 44px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+
+  .drawer-grip span {
+    font-size: 9px;
+    letter-spacing: 2.5px;
+    color: var(--text-dim);
+  }
+
+  .stage-hud {
+    left: 16px;
+    right: 16px;
+    bottom: auto;
+    top: 128px;
+    transform: none;
+    text-align: left;
+    max-width: none;
+  }
+
+  .stage-hud h2 { font-size: clamp(20px, 6vw, 30px); letter-spacing: 3px; }
+  .stage-hud .hud-desc { display: none; }
+  .stage-hud .hud-hint { display: none; }
+
+  .actionbar {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    gap: 6px;
+  }
+
+  .actionbar .btn {
+    flex: 1;
+    justify-content: center;
+    padding: 11px 6px;
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+
+  .actionbar .btn .label-sm { display: none; }
+
+  .focus-hud {
+    top: auto;
+    bottom: 74px;
+    padding: 7px 8px 7px 15px;
+  }
+
+  .toast { bottom: 130px; }
+}
+
+@media (min-width: 881px) {
+  .drawer-grip { display: none; }
+  .scrim { display: none; }
+}
+
+@media (max-width: 560px) {
+  .status .status-text { display: none; }
+  .actionbar .btn { font-size: 8.5px; }
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  #app, #loader, .toast, .inspector, .scrim, .btn, .library-item,
+  .switch input, .usecases-toggle svg, .status-dot {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 </style>
 </head>
-
 <body>
 
-<div id="ui">
-  <div class="brand">
-    <h1>PARTICLE UNIVERSE</h1>
-    <p>WEBGL / MORPH ENGINE</p>
+<noscript>
+  <div style="position:fixed;inset:0;z-index:99;background:#090909;color:#f2ede8;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;text-align:center;padding:20px;">
+    <p style="max-width:420px;line-height:1.6;">Particle Engine is an interactive WebGL particle studio and needs JavaScript to run. Please enable JavaScript and reload the page.</p>
+  </div>
+</noscript>
+
+<!-- Loading overlay: real initialization progress over the particle Earth intro -->
+<div id="loader" aria-live="polite">
+  <div class="loader-brand">
+    <h1>PARTICLE ENGINE</h1>
+    <p>SHAPE IDEAS WITH PARTICLES</p>
+    <div class="loader-tagline">Explore living particle forms, build custom visuals, and use a calmer scene for your next focus session.</div>
+  </div>
+  <div class="loader-bottom">
+    <div class="loader-status" id="loadStatus">Starting WebGL…</div>
+    <div class="loader-bar" role="progressbar" aria-label="Initialization progress"><div id="loadFill"></div></div>
+    <div class="loader-count" id="loadCount">preparing</div>
+  </div>
+</div>
+
+<!-- Fallback: WebGL unavailable / initialization failed. The page still explains the tool. -->
+<div id="fallback" aria-live="assertive">
+  <div class="fallback-card">
+    <div class="fb-brand">PARTICLE ENGINE</div>
+    <h1>Shape ideas with particles.</h1>
+    <p id="fallbackMsg">This browser could not start WebGL, the 3D technology the particle stage is built on. Everything here runs locally in your browser — no installation, no account.</p>
+    <p>Particle Engine morphs a field of glowing particles into animal silhouettes, a rotating particle Earth, rolling waves, orbital rings and your own words. It doubles as a quiet visual companion for 25-minute focus sessions, and every scene can be exported as a PNG.</p>
+    <button class="btn" id="retryBtn" onclick="location.reload()">RETRY</button>
+  </div>
+</div>
+
+<div id="app" hidden>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span class="brand-name">PARTICLE ENGINE</span>
+      <span class="brand-sub">STUDIO</span>
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="status" id="statusWrap" role="status">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span class="status-text" id="statusText">STARTING</span>
+    </div>
+    <button class="btn btn-ghost focus-top" id="focusTopBtn" aria-label="Start a 25 minute focus session">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+      <span class="label-sm">FOCUS 25:00</span>
+    </button>
+    <button class="btn btn-ghost btn-icon" id="themeBtn" aria-label="Switch to light theme">
+      <svg class="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4"/></svg>
+      <svg class="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+    </button>
+    <button class="btn btn-ghost btn-icon" id="fsTopBtn" aria-label="Toggle fullscreen (F)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+    </button>
+  </header>
+
+  <!-- Left: preset library -->
+  <nav class="panel library" aria-label="Preset library">
+    <div class="panel-head">LIBRARY</div>
+    <div class="library-scroll" id="libraryScroll"></div>
+  </nav>
+
+  <!-- Stage HUD -->
+  <div class="stage-hud" aria-live="polite">
+    <small id="hudCat">SCENES · 01 / 15</small>
+    <h2 id="hudName">PARTICLE WEB</h2>
+    <p class="hud-tag" id="hudTag">NETWORK / DRIFT / IDLE</p>
+    <p class="hud-desc" id="hudDesc">A living network of interconnected particles.</p>
+    <p class="hud-hint" id="hudHint">Space pause · ← → presets · F fullscreen</p>
   </div>
 
-  <div class="animal-info">
-    <small id="counter">01 / 10</small>
-    <h2 id="animalName">PARTICLE WEB</h2>
-    <p id="description">A living network of interconnected particles</p>
+  <!-- Right: inspector / controls (bottom drawer on mobile) -->
+  <aside class="panel inspector" id="inspector" aria-label="Scene controls">
+    <div class="drawer-grip" id="drawerGrip" role="button" tabindex="0" aria-label="Close controls drawer">
+      <span>CONTROLS</span>
+      <div class="grip-bar" aria-hidden="true"></div>
+    </div>
+    <div class="panel-head">CONTROLS <span id="presetCount" aria-hidden="true"></span></div>
+    <div class="inspector-scroll">
+
+      <section class="ctl-group">
+        <div class="ctl-title">Particles</div>
+        <div class="seg" role="group" aria-label="Particle density">
+          <button class="btn" data-density="low" id="densityLow">LOW</button>
+          <button class="btn" data-density="standard" id="densityStd">STANDARD</button>
+          <button class="btn" data-density="high" id="densityHigh">HIGH</button>
+        </div>
+        <div class="ctl-row"><label for="scaleRange">Particle size</label><output id="scaleOut" for="scaleRange">3.2</output></div>
+        <input type="range" id="scaleRange" min="1" max="8" step="0.1" value="3.2" aria-label="Particle size">
+        <div class="ctl-row"><label for="speedRange">Animation speed</label><output id="speedOut" for="speedRange">1.0×</output></div>
+        <input type="range" id="speedRange" min="0.25" max="2" step="0.05" value="1" aria-label="Animation speed">
+        <div class="ctl-row"><label for="linkRange">Network strength</label><output id="linkOut" for="linkRange">100%</output></div>
+        <input type="range" id="linkRange" min="0.25" max="1" step="0.05" value="1" aria-label="Network link strength">
+      </section>
+
+      <section class="ctl-group">
+        <div class="ctl-title">Motion &amp; links</div>
+        <label class="switch"><span>Show connections</span><input type="checkbox" id="connToggle" checked></label>
+        <label class="switch"><span>Auto-rotate</span><input type="checkbox" id="rotateToggle"></label>
+        <label class="switch"><span>Auto-morph presets</span><input type="checkbox" id="autoToggle" checked></label>
+        <label class="switch"><span>Ambient wave</span><input type="checkbox" id="waveToggle" checked></label>
+      </section>
+
+      <section class="ctl-group">
+        <div class="ctl-title">Playback</div>
+        <button class="btn btn-wide" id="pauseBtn" aria-pressed="false">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+          <span id="pauseLabel">PAUSE</span>
+        </button>
+        <div style="height:8px"></div>
+        <button class="btn btn-ghost btn-wide" id="resetBtn">RESET TO DEFAULTS</button>
+      </section>
+
+      <section class="ctl-group" id="focusSection">
+        <div class="ctl-title">Focus session</div>
+        <p class="focus-note">A 25-minute timer with a calm, slower scene. No sound, no notifications — the timer keeps counting from timestamps even if you switch tabs.</p>
+        <div class="seg" role="group" aria-label="Calm scene choice">
+          <button class="btn" id="calmWaveBtn" aria-pressed="true">CALM WAVE</button>
+          <button class="btn" id="calmWebBtn" aria-pressed="false">PARTICLE WEB</button>
+        </div>
+        <div style="height:8px"></div>
+        <button class="btn btn-wide" id="focusStartBtn">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          START 25:00
+        </button>
+      </section>
+
+      <section class="ctl-group usecases">
+        <button class="usecases-toggle" id="useToggle" aria-expanded="false" aria-controls="useList">
+          USE IT FOR
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <ul class="usecases-list" id="useList">
+          <li><strong>Focus sessions</strong><span>A quiet, slowly moving wave as a visual companion while studying or working.</span></li>
+          <li><strong>Learning</strong><span>Explore a particle Earth, orbital motion and animal silhouettes for classroom demonstrations.</span></li>
+          <li><strong>Creative work</strong><span>Turn a short word into a particle composition and export it as a wallpaper or profile graphic.</span></li>
+          <li><strong>Presentations</strong><span>Run a clean fullscreen animation on a display or projector.</span></li>
+          <li><strong>Relaxed breaks</strong><span>Switch to a slower, low-motion particle scene for a short screen break.</span></li>
+        </ul>
+      </section>
+
+    </div>
+  </aside>
+
+  <!-- Focus HUD (visible while a session runs) -->
+  <div class="focus-hud" id="focusHud" hidden>
+    <span class="focus-time" id="focusTime">25:00</span>
+    <span class="state" id="focusState">FOCUS</span>
+    <button class="btn" id="focusPauseBtn">PAUSE</button>
+    <button class="btn btn-ghost" id="focusResetBtn">RESET</button>
+    <button class="btn btn-ghost" id="focusEndBtn">END</button>
   </div>
 
-  <div class="controls">
-    <button id="next">NEXT ANIMAL ↗</button>
-    <button id="auto">AUTO: ON</button>
+  <!-- Bottom action area -->
+  <div class="actionbar">
+    <button class="btn btn-ghost" id="prevBtn" aria-label="Previous preset (left arrow)">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      <span class="label-sm">PREV</span>
+    </button>
+    <button class="btn" id="nextBtn" aria-label="Next preset (right arrow)">
+      <span class="label-sm">NEXT</span>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+    <button class="btn btn-ghost" id="exportBtn" aria-label="Export the current scene as PNG">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      <span class="label-sm">EXPORT PNG</span>
+    </button>
+    <button class="btn btn-ghost btn-icon mobile-only" id="drawerBtn" aria-label="Open controls">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h10M4 12h16M4 16h7"/></svg>
+    </button>
+    <button class="btn btn-ghost btn-icon mobile-only" id="fsBtn" aria-label="Toggle fullscreen (F)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+    </button>
   </div>
+
+  <div class="scrim" id="scrim" aria-hidden="true"></div>
+
+  <div class="toast" id="toast" role="status"></div>
+
 </div>
 
 <script type="importmap">
@@ -137,27 +1204,100 @@ button:hover {
   }
 }
 </script>
-
 <script type="module">
 
 import * as THREE from 'three';
+
+// The module booted: cancel the static boot watchdog.
+window.__peBooted = true;
+if (window.__peBootTimer) clearTimeout(window.__peBootTimer);
 
 // ======================================
 // CONFIGURATION
 // ======================================
 
 const CONFIG = {
-  count: 1100,
-  morphDuration: 3,
+  countLow: 650,        // weaker devices / mobile
+  countStandard: 1100,  // matches the original engine
+  countHigh: 1700,
+  morphDuration: 3,     // seconds, matches the original engine
   holdDuration: 4,
-  connectionDistance: 3.7,
+  connectionDistance: 3.7,   // matches the original engine
+  linkDistanceMin: 2.2,
+  neighbors: 3,         // nearest links per particle, as in the original
+  rebuildInterval: 0.18,// connection graph refresh (s) when idle
+  rebuildIntervalMorph: 0.1,
   orange: 0xFF7900,
-  bright: 0xFFAD55,
-  background: 0x090909
+  amber: 0xFFAD55,
+  backgroundDark: 0x090909,
+  backgroundLight: 0xF4EFE6,
+  particleSize: 3.2,    // matches the original shader default
+  dprCap: 2,
+  dprCapLow: 1.5,
+  earthRadius: 11.2,
+  focusDuration: 25 * 60,        // seconds
+  firstCycleDelay: 2.5,          // seconds before the first auto-morph
+  prefsKey: 'particle-engine:prefs',
+  sessionKey: 'particle-engine:visited'
 };
 
+const DENSITIES = { low: CONFIG.countLow, standard: CONFIG.countStandard, high: CONFIG.countHigh };
+
 // ======================================
-// ANIMAL SHAPES
+// ENVIRONMENT & PREFERENCES
+// ======================================
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+const weakDevice = coarsePointer || (navigator.hardwareConcurrency || 8) <= 3;
+
+const DEFAULT_PREFS = {
+  theme: 'dark',
+  density: weakDevice ? 'low' : 'standard',
+  scale: CONFIG.particleSize,
+  speed: reducedMotion ? 0.4 : 1,
+  links: 1,
+  connections: true,
+  autoRotate: false,
+  autoMorph: !reducedMotion,
+  ambientWave: true,
+  text: '',
+  lastPreset: 'web'
+};
+
+function loadPrefs() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(CONFIG.prefsKey)) || {}; } catch (e) { /* corrupted prefs: ignore */ }
+  const p = Object.assign({}, DEFAULT_PREFS, saved);
+  // sanity clamps so a stale/corrupt value can never break the engine
+  p.density = DENSITIES[p.density] ? p.density : 'standard';
+  p.theme = p.theme === 'light' ? 'light' : 'dark';
+  p.scale = Math.min(8, Math.max(1, +p.scale || CONFIG.particleSize));
+  p.speed = Math.min(2, Math.max(0.25, +p.speed || 1));
+  p.links = Math.min(1, Math.max(0.25, +p.links || 1));
+  p.text = String(p.text || '').slice(0, 24);
+  return p;
+}
+
+const prefs = loadPrefs();
+
+let saveTimer = null;
+function savePrefs() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(CONFIG.prefsKey, JSON.stringify({
+        theme: prefs.theme, density: prefs.density, scale: prefs.scale,
+        speed: prefs.speed, links: prefs.links, connections: prefs.connections,
+        autoRotate: prefs.autoRotate, autoMorph: prefs.autoMorph,
+        ambientWave: prefs.ambientWave, text: prefs.text, lastPreset: prefs.lastPreset
+      }));
+    } catch (e) { /* storage unavailable (private mode): settings stay in-memory */ }
+  }, 350);
+}
+
+// ======================================
+// ANIMAL SHAPES  (paths preserved exactly from the original engine)
 // ======================================
 
 const animals = [
@@ -242,780 +1382,1637 @@ const animals = [
 ];
 
 // ======================================
-// SVG PARTICLE SAMPLING
+// EARTH — simplified equirectangular continent mask (hand-traced, approximate)
+// Coordinates are [lon, lat]; projected to a 720x360 canvas at sample time.
 // ======================================
 
-const W = 800;
-const H = 500;
-const N = CONFIG.count;
+const CONTINENT_MASK_W = 720;
+const CONTINENT_MASK_H = 360;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
-function createTarget(animal) {
+const CONTINENTS = [
+  // North America
+  [[-166,66],[-152,70],[-135,69],[-120,70],[-104,68],[-90,71],[-80,73],[-68,66],[-58,60],[-52,54],[-60,50],[-66,44],[-70,42],[-74,39],[-76,34],[-80,32],[-81,27],[-86,30],[-92,29],[-97,26],[-97,21],[-104,19],[-106,24],[-112,26],[-115,30],[-120,34],[-124,40],[-124,47],[-128,51],[-133,56],[-140,60],[-152,60],[-160,55],[-166,60]],
+  // Central America
+  [[-98,18],[-92,14],[-87,13],[-83,9],[-78,8],[-80,5],[-84,8],[-88,12],[-94,16]],
+  // Greenland
+  [[-56,78],[-40,83],[-25,82],[-20,76],[-25,70],[-38,60],[-46,60],[-52,64],[-54,70]],
+  // South America
+  [[-79,9],[-72,12],[-64,11],[-56,6],[-50,3],[-44,-3],[-36,-8],[-39,-14],[-40,-20],[-47,-25],[-52,-32],[-57,-37],[-62,-41],[-66,-47],[-69,-52],[-73,-50],[-72,-42],[-71,-33],[-70,-24],[-73,-17],[-78,-10],[-80,-4],[-80,2]],
+  // Africa
+  [[-17,15],[-12,22],[-6,28],[0,32],[10,34],[20,32],[30,31],[34,27],[38,21],[43,12],[51,12],[46,2],[40,-5],[36,-13],[33,-21],[30,-29],[26,-34],[19,-35],[15,-27],[12,-18],[9,-5],[6,4],[-2,5],[-9,9]],
+  // Europe
+  [[-9,37],[-9,43],[-2,44],[-1,46],[-4,48],[2,51],[8,54],[8,57],[11,58],[18,55],[22,55],[24,57],[28,60],[30,64],[28,70],[40,67],[42,62],[38,55],[36,50],[28,46],[22,42],[15,38],[9,37],[3,36]],
+  // British Isles
+  [[-10,51],[-6,55],[-5,58],[-3,58],[-1,54],[1,52],[-2,50],[-6,50]],
+  // Asia
+  [[42,62],[55,66],[68,70],[80,73],[95,76],[110,74],[125,73],[140,72],[155,70],[168,68],[178,66],[178,62],[168,60],[160,58],[155,52],[142,48],[136,44],[130,42],[127,38],[122,32],[120,25],[110,20],[107,12],[104,2],[101,6],[99,13],[95,18],[90,22],[87,21],[85,19],[81,15],[78,9],[74,15],[70,22],[65,24],[61,25],[57,28],[53,26],[50,29],[48,34],[44,38],[40,42],[38,46],[36,48],[38,52],[40,58]],
+  // Arabia
+  [[35,30],[38,24],[43,13],[50,13],[55,17],[59,22],[57,26],[50,29],[43,32],[37,30]],
+  // Japan
+  [[130,31],[134,34],[138,36],[141,40],[140,43],[136,38],[132,34],[129,32]],
+  // Indonesia / Malay archipelago
+  [[95,6],[102,2],[106,-2],[112,-4],[118,-5],[124,-6],[129,-3],[126,0],[120,2],[112,2],[105,-1],[98,2]],
+  [[109,1],[114,4],[117,0],[113,-3],[109,-1]],
+  [[131,-1],[136,2],[139,-4],[135,-5],[131,-3]],
+  // Australia
+  [[114,-22],[113,-33],[118,-35],[124,-33],[130,-32],[136,-35],[140,-38],[146,-39],[150,-37],[153,-31],[153,-26],[149,-21],[145,-15],[142,-11],[138,-14],[135,-12],[131,-11],[127,-15],[122,-17],[116,-20]],
+  // New Zealand
+  [[167,-46],[172,-41],[175,-37],[173,-35],[168,-43],[166,-46]],
+  // Madagascar
+  [[44,-12],[49,-15],[48,-22],[45,-25],[43,-20],[43,-15]],
+  // Antarctica (polar cap band)
+  [[-180,-68],[-140,-72],[-100,-74],[-60,-72],[-20,-70],[20,-70],[60,-66],[100,-66],[140,-68],[180,-68],[180,-85],[-180,-85]]
+];
 
+// ======================================
+// SAMPLERS — all local, no network
+// ======================================
+
+const SAMPLE_W = 800;
+const SAMPLE_H = 500;
+
+// Shared silhouette sampler: SVG paths -> raster -> particle target.
+// Same pipeline as the original engine (2px grid, alpha threshold, random pick).
+function targetFromPixels(pixels, count, depth) {
+  const target = new Float32Array(count * 3);
+  const len = pixels.length;
+  for (let i = 0; i < count; i++) {
+    const p = pixels[(Math.random() * len) | 0];
+    const k = i * 3;
+    target[k] = (p[0] / SAMPLE_W - 0.5) * 27;
+    target[k + 1] = (0.5 - p[1] / SAMPLE_H) * 16.8;
+    target[k + 2] = (Math.random() - 0.5) * depth;
+  }
+  return target;
+}
+
+function sampleAnimal(animal, count) {
   return new Promise((resolve, reject) => {
-
-    const svg = `
-      <svg xmlns="http://www.w3.org/2000/svg"
-           width="${W}" height="${H}"
-           viewBox="0 0 ${W} ${H}">
-        <g fill="white" stroke="white"
-           stroke-width="3"
-           stroke-linejoin="round">
-          ${animal.paths.map(
-            path => `<path d="${path}"/>`
-          ).join("")}
-        </g>
-      </svg>
-    `;
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + SAMPLE_W +
+      '" height="' + SAMPLE_H + '" viewBox="0 0 ' + SAMPLE_W + ' ' + SAMPLE_H + '">' +
+      '<g fill="white" stroke="white" stroke-width="3" stroke-linejoin="round">' +
+      animal.paths.map(p => '<path d="' + p + '"/>').join('') +
+      '</g></svg>';
 
     const image = new Image();
-
     image.onload = () => {
-
       const canvas = document.createElement('canvas');
-      canvas.width = W;
-      canvas.height = H;
-
-      const ctx = canvas.getContext('2d');
+      canvas.width = SAMPLE_W;
+      canvas.height = SAMPLE_H;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(image, 0, 0);
-
-      const data = ctx.getImageData(0, 0, W, H).data;
+      const data = ctx.getImageData(0, 0, SAMPLE_W, SAMPLE_H).data;
       const pixels = [];
-
-      for (let y = 0; y < H; y += 2) {
-        for (let x = 0; x < W; x += 2) {
-
-          if (data[(y * W + x) * 4 + 3] > 100) {
-            pixels.push([x, y]);
-          }
-
+      for (let y = 0; y < SAMPLE_H; y += 2) {
+        for (let x = 0; x < SAMPLE_W; x += 2) {
+          if (data[(y * SAMPLE_W + x) * 4 + 3] > 100) pixels.push([x, y]);
         }
       }
-
-      if (!pixels.length) {
-        reject(new Error("Empty animal silhouette"));
-        return;
-      }
-
-      const target = new Float32Array(N * 3);
-
-      for (let i = 0; i < N; i++) {
-
-        const pixel = pixels[
-          Math.floor(Math.random() * pixels.length)
-        ];
-
-        const index = i * 3;
-
-        target[index] =
-          (pixel[0] / W - 0.5) * 27;
-
-        target[index + 1] =
-          (0.5 - pixel[1] / H) * 16.8;
-
-        target[index + 2] =
-          (Math.random() - 0.5) * 3.5;
-
-      }
-
-      resolve(target);
-
+      if (!pixels.length) { reject(new Error('Empty silhouette: ' + animal.name)); return; }
+      resolve(targetFromPixels(pixels, count, 3.5));
     };
-
-    image.onerror = () => reject(
-      new Error("Animal SVG failed")
-    );
-
-    image.src =
-      'data:image/svg+xml;charset=utf-8,' +
-      encodeURIComponent(svg);
-
+    image.onerror = () => reject(new Error('SVG decode failed: ' + animal.name));
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   });
-
 }
 
-// ======================================
-// THREE.JS SCENE
-// ======================================
-
-const scene = new THREE.Scene();
-
-scene.background = new THREE.Color(CONFIG.background);
-
-const camera = new THREE.PerspectiveCamera(
-  55, innerWidth / innerHeight, 0.1, 200
-);
-
-camera.position.set(0, 0, 36);
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  powerPreference: "high-performance"
-});
-
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-
-document.body.appendChild(renderer.domElement);
-
-// ======================================
-// ANIMAL PARTICLES
-// ======================================
-
-const positions = new Float32Array(N * 3);
-const fromPositions = new Float32Array(N * 3);
-const velocities = [];
-
-for (let i = 0; i < N; i++) {
-
-  const k = i * 3;
-
-  positions[k] = (Math.random() - 0.5) * 32;
-  positions[k + 1] = (Math.random() - 0.5) * 20;
-  positions[k + 2] = (Math.random() - 0.5) * 12;
-
-  velocities.push({
-    x: (Math.random() - 0.5) * 0.012,
-    y: (Math.random() - 0.5) * 0.012,
-    z: (Math.random() - 0.5) * 0.008
-  });
-
-}
-
-const particleGeometry = new THREE.BufferGeometry();
-
-const particleAttribute = new THREE.BufferAttribute(
-  positions, 3
-);
-
-particleAttribute.setUsage(THREE.DynamicDrawUsage);
-
-particleGeometry.setAttribute(
-  'position', particleAttribute
-);
-
-// ======================================
-// GLOWING GLSL PARTICLES
-// ======================================
-
-const particleMaterial = new THREE.ShaderMaterial({
-
-  transparent: true,
-  depthWrite: false,
-  blending: THREE.AdditiveBlending,
-
-  uniforms: {
-    uPixelRatio: {
-      value: renderer.getPixelRatio()
-    },
-    uSize: { value: 3.2 }
-  },
-
-  vertexShader: `
-    uniform float uPixelRatio;
-    uniform float uSize;
-
-    varying float vDepth;
-
-    void main() {
-
-      vec4 mvPosition =
-        modelViewMatrix * vec4(position, 1.0);
-
-      gl_Position = projectionMatrix * mvPosition;
-
-      float depth =
-        180.0 / max(1.0, -mvPosition.z);
-
-      gl_PointSize = clamp(
-        uSize * uPixelRatio * depth,
-        1.5,
-        16.0
-      );
-
-      vDepth = clamp(
-        1.3 - (-mvPosition.z / 60.0),
-        0.3,
-        1.0
-      );
-
+// Custom text: rendered on a local canvas, same sampling pipeline. Nothing leaves the browser.
+function sampleText(text, count) {
+  const canvas = document.createElement('canvas');
+  canvas.width = SAMPLE_W;
+  canvas.height = SAMPLE_H;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  let size = 190;
+  ctx.font = '700 ' + size + 'px "Arial Black", Arial, sans-serif';
+  let w = ctx.measureText(text).width;
+  if (w > SAMPLE_W - 60) {
+    size = Math.floor(size * (SAMPLE_W - 60) / w);
+    ctx.font = '700 ' + size + 'px "Arial Black", Arial, sans-serif';
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'white';
+  ctx.fillText(text, SAMPLE_W / 2, SAMPLE_H / 2);
+  const data = ctx.getImageData(0, 0, SAMPLE_W, SAMPLE_H).data;
+  const pixels = [];
+  for (let y = 0; y < SAMPLE_H; y += 2) {
+    for (let x = 0; x < SAMPLE_W; x += 2) {
+      if (data[(y * SAMPLE_W + x) * 4 + 3] > 100) pixels.push([x, y]);
     }
-  `,
-
-  fragmentShader: `
-    varying float vDepth;
-
-    void main() {
-
-      vec2 uv = gl_PointCoord - vec2(0.5);
-      float d = length(uv);
-
-      float core = 1.0 - smoothstep(0.04, 0.20, d);
-      float glow = exp(-d * 9.0) * 0.5;
-
-      vec3 orange = vec3(1.0, 0.34, 0.015);
-
-      gl_FragColor = vec4(
-        orange,
-        (core + glow) * vDepth
-      );
-
-    }
-  `
-});
-
-const particleSystem = new THREE.Points(
-  particleGeometry,
-  particleMaterial
-);
-
-scene.add(particleSystem);
-
-// ======================================
-// ANIMAL NETWORK CONNECTIONS
-// ======================================
-
-const MAX_EDGES = N * 3;
-
-const linePositions = new Float32Array(MAX_EDGES * 6);
-
-const lineGeometry = new THREE.BufferGeometry();
-
-const lineAttribute = new THREE.BufferAttribute(
-  linePositions, 3
-);
-
-lineAttribute.setUsage(THREE.DynamicDrawUsage);
-
-lineGeometry.setAttribute('position', lineAttribute);
-
-const lineMaterial = new THREE.LineBasicMaterial({
-  color: CONFIG.orange,
-  transparent: true,
-  opacity: 0.27,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false
-});
-
-const network = new THREE.LineSegments(
-  lineGeometry, lineMaterial
-);
-
-network.frustumCulled = false;
-
-scene.add(network);
-
-// ======================================
-// BOTTOM 3D PARTICLE WAVE
-// ======================================
-
-const waveGroup = new THREE.Group();
-
-scene.add(waveGroup);
-
-const WAVE_COLS = 100;
-const WAVE_ROWS = 23;
-
-const waveCount = WAVE_COLS * WAVE_ROWS;
-
-const wavePositions = new Float32Array(
-  waveCount * 3
-);
-
-const waveGeometry = new THREE.BufferGeometry();
-
-const waveAttribute = new THREE.BufferAttribute(
-  wavePositions, 3
-);
-
-waveAttribute.setUsage(THREE.DynamicDrawUsage);
-
-waveGeometry.setAttribute('position', waveAttribute);
-
-const waveMaterial = new THREE.PointsMaterial({
-  color: CONFIG.bright,
-  size: 0.15,
-  transparent: true,
-  opacity: 0.85,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-  sizeAttenuation: true
-});
-
-const wavePoints = new THREE.Points(
-  waveGeometry, waveMaterial
-);
-
-waveGroup.add(wavePoints);
-
-// WAVE CONNECTIONS
-
-const WAVE_EDGES =
-  WAVE_ROWS * (WAVE_COLS - 1) +
-  WAVE_COLS * (WAVE_ROWS - 1);
-
-const waveLinePositions = new Float32Array(
-  WAVE_EDGES * 6
-);
-
-const waveLineGeometry = new THREE.BufferGeometry();
-
-const waveLineAttribute = new THREE.BufferAttribute(
-  waveLinePositions, 3
-);
-
-waveLineAttribute.setUsage(THREE.DynamicDrawUsage);
-
-waveLineGeometry.setAttribute(
-  'position', waveLineAttribute
-);
-
-const waveLineMaterial = new THREE.LineBasicMaterial({
-  color: CONFIG.orange,
-  transparent: true,
-  opacity: 0.25,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false
-});
-
-const waveLines = new THREE.LineSegments(
-  waveLineGeometry, waveLineMaterial
-);
-
-waveLines.frustumCulled = false;
-
-waveGroup.add(waveLines);
-
-waveGroup.position.set(0, -11, 2);
-
-// ======================================
-// ANIMAL MORPH STATE
-// ======================================
-
-const clock = new THREE.Clock();
-
-let targets = [];
-let activeIndex = -1;
-let isMorphing = false;
-let autoPlay = true;
-let morphStart = 0;
-let nextCycleAt = 2.5;
-let pulse = 0;
-
-const label = document.getElementById('animalName');
-const counter = document.getElementById('counter');
-const description = document.getElementById('description');
-
-function morphTo(index) {
-
-  index = (index + animals.length) % animals.length;
-
-  fromPositions.set(positions);
-
-  activeIndex = index;
-  morphStart = clock.getElapsedTime();
-  isMorphing = true;
-
-  nextCycleAt =
-    morphStart +
-    CONFIG.morphDuration +
-    CONFIG.holdDuration;
-
-  label.textContent = animals[index].name;
-
-  counter.textContent =
-    String(index + 1).padStart(2, '0') +
-    ' / ' +
-    String(animals.length).padStart(2, '0');
-
-  description.textContent = animals[index].description;
-
-  pulse = 1;
-
+  }
+  if (!pixels.length) return null;
+  return targetFromPixels(pixels, count, 2.4);
 }
 
-// ======================================
-// MOUSE PARALLAX
-// ======================================
+// Earth: Fibonacci sphere candidates tested against the continent mask.
+// Pure math + canvas — synchronous, no decode, honest and instant.
+function sampleEarth(count) {
+  const canvas = document.createElement('canvas');
+  canvas.width = CONTINENT_MASK_W;
+  canvas.height = CONTINENT_MASK_H;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff';
+  for (const poly of CONTINENTS) {
+    ctx.beginPath();
+    for (let i = 0; i < poly.length; i++) {
+      const x = (poly[i][0] + 180) / 360 * CONTINENT_MASK_W;
+      const y = (90 - poly[i][1]) / 180 * CONTINENT_MASK_H;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  const mask = ctx.getImageData(0, 0, CONTINENT_MASK_W, CONTINENT_MASK_H).data;
 
-let targetX = 0;
-let targetY = 0;
-
-window.addEventListener('pointermove', (e) => {
-
-  targetX =
-    ((e.clientX / innerWidth) - 0.5) * 5;
-
-  targetY =
-    -((e.clientY / innerHeight) - 0.5) * 3;
-
-});
-
-// ======================================
-// BUTTONS
-// ======================================
-
-document.getElementById('next').addEventListener(
-  'click',
-  () => morphTo(activeIndex + 1)
-);
-
-const autoButton = document.getElementById('auto');
-
-autoButton.addEventListener('click', () => {
-
-  autoPlay = !autoPlay;
-
-  autoButton.textContent =
-    autoPlay ? 'AUTO: ON' : 'AUTO: OFF';
-
-  if (autoPlay) {
-    nextCycleAt = clock.getElapsedTime() + 1.5;
+  const CANDIDATES = 16000;
+  const land = [];
+  for (let k = 0; k < CANDIDATES; k++) {
+    const y = 1 - 2 * (k + 0.5) / CANDIDATES;
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    const phi = k * GOLDEN_ANGLE;
+    const x = Math.cos(phi) * r;
+    const z = Math.sin(phi) * r;
+    // direction -> lon/lat -> mask pixel
+    const lat = Math.asin(y) * 180 / Math.PI;
+    const lon = Math.atan2(z, x) * 180 / Math.PI;
+    const mx = Math.min(CONTINENT_MASK_W - 1, Math.max(0, Math.round((lon + 180) / 360 * CONTINENT_MASK_W)));
+    const my = Math.min(CONTINENT_MASK_H - 1, Math.max(0, Math.round((90 - lat) / 180 * CONTINENT_MASK_H)));
+    if (mask[(my * CONTINENT_MASK_W + mx) * 4 + 3] > 100) {
+      land.push(x, y, z);
+    }
   }
 
-});
+  const R = CONFIG.earthRadius;
+  const target = new Float32Array(count * 3);
+  if (land.length < 300) {
+    // mask produced nothing usable: honest fallback to a plain globe
+    for (let k = 0; k < count * 3; k += 3) {
+      const yy = 1 - 2 * (k / 3 + 0.5) / count;
+      const rr = Math.sqrt(Math.max(0, 1 - yy * yy));
+      const ph = (k / 3) * GOLDEN_ANGLE;
+      target[k] = Math.cos(ph) * rr * R;
+      target[k + 1] = yy * R;
+      target[k + 2] = Math.sin(ph) * rr * R;
+    }
+    return target;
+  }
+  const landCount = land.length / 3;
+  for (let i = 0; i < count; i++) {
+    const j = (Math.random() * landCount) | 0;
+    const jitter = 1 + (Math.random() - 0.5) * 0.03;
+    const k = i * 3;
+    target[k] = land[j * 3] * R * jitter;
+    target[k + 1] = land[j * 3 + 1] * R * jitter;
+    target[k + 2] = land[j * 3 + 2] * R * jitter;
+  }
+  return target;
+}
+
+// Idle scatter cloud for the Particle Web preset (the original intro state).
+function sampleWebCloud(count) {
+  const target = new Float32Array(count * 3);
+  for (let i = 0; i < count * 3; i += 3) {
+    target[i] = (Math.random() - 0.5) * 32;
+    target[i + 1] = (Math.random() - 0.5) * 20;
+    target[i + 2] = (Math.random() - 0.5) * 12;
+  }
+  return target;
+}
 
 // ======================================
-// UPDATE BOTTOM WAVE
+// PRESET REGISTRY
+// kind: 'drift' (free web), 'static' (fixed target + optional breathing),
+//       'dynamic' (formula target recomputed each frame)
 // ======================================
+
+const PRESETS = [
+  { id: 'web', name: 'PARTICLE WEB', cat: 'SCENES', kind: 'drift',
+    tag: 'NETWORK / DRIFT / IDLE', target: null,
+    desc: 'The idle state — a living network of interconnected particles.',
+    hint: 'Move your cursor: the whole formation follows.' },
+  ...animals.map((a, i) => ({
+    id: a.name.toLowerCase(), name: a.name, cat: 'ANIMALS', kind: 'static',
+    tag: a.description, animal: a, breathe: true, target: null, error: false,
+    desc: 'A ' + a.name.toLowerCase() + ' silhouette held in drifting particles.',
+    hint: 'Silhouettes breathe with a soft per-particle motion.'
+  })),
+  { id: 'earth', name: 'EARTH', cat: 'SCENES', kind: 'static',
+    tag: 'LANDMASS / ROTATION / SCALE', target: null,
+    desc: 'A particle globe traced from a simplified continent mask.',
+    hint: 'Enable auto-rotate in Controls to spin the globe.' },
+  { id: 'wave', name: 'WAVE', cat: 'SCENES', kind: 'dynamic',
+    tag: 'MOTION / RHYTHM / CALM', target: null,
+    desc: 'A rolling particle field — also the calm focus scene.',
+    hint: 'Lower the animation speed for a calmer swell.' },
+  { id: 'orbit', name: 'ORBIT', cat: 'SCENES', kind: 'dynamic',
+    tag: 'RINGS / VELOCITY / GEOMETRY', target: null,
+    desc: 'Six tilted rings of particles rotating at different speeds.',
+    hint: 'Outer rings turn slower, like real orbits.' },
+  { id: 'text', name: 'CUSTOM TEXT', cat: 'CUSTOM', kind: 'static',
+    tag: 'LETTERS / SHAPE / EXPRESSION', target: null,
+    desc: 'Your words, sampled into particles — locally in your browser.',
+    hint: 'Type a short word in the Custom Text panel below.' }
+];
+
+const presetIndex = new Map(PRESETS.map(p => [p.id, p]));
+// ======================================
+// ENGINE — scene, renderer, particles
+// (UI state lives in `prefs`; render state lives in `engine`.
+//  Sliders/toggles only touch uniforms, materials and flags — they never
+//  rebuild the scene. Only a density change reallocates buffers.)
+// ======================================
+
+const $ = id => document.getElementById(id);
+
+let renderer = null, scene = null, camera = null;
+let particleSystem = null, network = null, formationGroup = null, waveGroup = null;
+let particleGeometry = null, particleAttribute = null;
+let lineGeometry = null, lineAttribute = null;
+let particleMaterial = null, lineMaterial = null;
+let waveMaterial = null, waveLineMaterial = null;
+let waveAttribute = null, waveLineAttribute = null;
+const wavePositions = new Float32Array(100 * 23 * 3);
+const waveLinePositions = new Float32Array((23 * 99 + 100 * 22) * 6);
+let allocGeneration = 0;
+
+const ORBIT_RINGS = [5.2, 7.1, 9.0, 10.9, 12.8, 14.7];
+const ORBIT_TILTS = [0.18, -0.32, 0.5, -0.55, 0.36, -0.2];
+const WAVE_COLS = 56;
+
+const engine = {
+  count: 0,
+  positions: null, from: null, vel: null,
+  webTarget: null, dyn: null,
+  orbitR: null, orbitPhase: null, orbitTilt: null,
+  edgeIndices: null, edgeCount: 0, linePositions: null,
+  grid: { cell: 0, inv: 0, nx: 0, ny: 0, nz: 0, ox: 0, oy: 0, oz: 0, heads: null, cellsAlloc: 0, next: null },
+  simTime: 0,
+  lastEdgeRebuild: -1,
+  morph: { active: false, start: 0, duration: CONFIG.morphDuration },
+  nextCycleAt: 0,
+  activePreset: null,
+  pulse: 0,
+  paused: false,
+  contextLost: false,
+  appReady: false,
+  needsRender: false,
+  frames: 0, fps: 60, fpsAt: 0, lowFpsStreak: 0
+};
+
+const clock = new THREE.Clock();
+let rafId = 0;
+let pointerX = 0, pointerY = 0;
+
+// ---------- helpers ----------
+
+function webglSupported() {
+  try {
+    const c = document.createElement('canvas');
+    return !!(window.WebGLRenderingContext &&
+      (c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl')));
+  } catch (e) { return false; }
+}
+
+function dprCap() { return prefs.density === 'low' ? CONFIG.dprCapLow : CONFIG.dprCap; }
+
+function currentLinkDistance() {
+  return Math.max(CONFIG.linkDistanceMin, CONFIG.connectionDistance * prefs.links);
+}
+
+function currentTargetArray() {
+  const p = engine.activePreset;
+  if (p && p.kind === 'dynamic') { computeDynamic(p, engine.simTime, engine.dyn); return engine.dyn; }
+  if (p && p.target) return p.target;
+  return engine.webTarget;
+}
+
+// ---------- renderer & scene ----------
+
+function createRenderer() {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dprCap()));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.domElement.classList.add('stage');
+  document.body.insertBefore(renderer.domElement, document.body.firstChild);
+
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    engine.contextLost = true;
+    showFallback('context');
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    engine.contextLost = false;
+    hideFallback();
+    engine.needsRender = true;
+  });
+}
+
+function buildScene() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(THEME_SCENE[prefs.theme].bg);
+
+  camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
+  camera.position.set(0, 0, 36);
+
+  // Glowing particle shader (kept from the original engine, made theme-aware)
+  particleMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uPixelRatio: { value: renderer.getPixelRatio() },
+      uSize: { value: prefs.scale },
+      uColor: { value: new THREE.Color(1.0, 0.34, 0.015) },
+      uAlpha: { value: 1.0 }
+    },
+    vertexShader: `
+      uniform float uPixelRatio;
+      uniform float uSize;
+      varying float vDepth;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        float depth = 180.0 / max(1.0, -mvPosition.z);
+        gl_PointSize = clamp(uSize * uPixelRatio * depth, 1.5, 16.0);
+        vDepth = clamp(1.3 - (-mvPosition.z / 60.0), 0.3, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uAlpha;
+      varying float vDepth;
+      void main() {
+        vec2 uv = gl_PointCoord - vec2(0.5);
+        float d = length(uv);
+        float core = 1.0 - smoothstep(0.04, 0.20, d);
+        float glow = exp(-d * 9.0) * 0.5;
+        gl_FragColor = vec4(uColor, (core + glow) * vDepth * uAlpha);
+      }
+    `
+  });
+
+  particleSystem = new THREE.Points(particleGeometry, particleMaterial);
+  particleSystem.frustumCulled = false;
+
+  lineMaterial = new THREE.LineBasicMaterial({
+    color: CONFIG.orange, transparent: true, opacity: 0.22,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+
+  network = new THREE.LineSegments(lineGeometry, lineMaterial);
+  network.frustumCulled = false;
+
+  formationGroup = new THREE.Group();
+  formationGroup.add(particleSystem);
+  formationGroup.add(network);
+  scene.add(formationGroup);
+
+  // Bottom ambient wave (kept from the original engine)
+  waveGroup = new THREE.Group();
+
+  const waveGeometry = new THREE.BufferGeometry();
+  waveAttribute = new THREE.BufferAttribute(wavePositions, 3);
+  waveAttribute.setUsage(THREE.DynamicDrawUsage);
+  waveGeometry.setAttribute('position', waveAttribute);
+
+  waveMaterial = new THREE.PointsMaterial({
+    color: CONFIG.amber, size: 0.15, transparent: true, opacity: 0.85,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+  });
+  waveGroup.add(new THREE.Points(waveGeometry, waveMaterial));
+
+  const waveLineGeometry = new THREE.BufferGeometry();
+  waveLineAttribute = new THREE.BufferAttribute(waveLinePositions, 3);
+  waveLineAttribute.setUsage(THREE.DynamicDrawUsage);
+  waveLineGeometry.setAttribute('position', waveLineAttribute);
+
+  waveLineMaterial = new THREE.LineBasicMaterial({
+    color: CONFIG.orange, transparent: true, opacity: 0.25,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const waveLines = new THREE.LineSegments(waveLineGeometry, waveLineMaterial);
+  waveLines.frustumCulled = false;
+  waveGroup.add(waveLines);
+
+  waveGroup.position.set(0, -11, 2);
+  waveGroup.visible = prefs.ambientWave;
+  scene.add(waveGroup);
+}
+
+// ---------- particle buffers (reallocated only on density change) ----------
+
+function allocateParticles(count) {
+  allocGeneration++;
+  engine.count = count;
+  const n3 = count * 3;
+
+  engine.positions = new Float32Array(n3);
+  engine.from = new Float32Array(n3);
+  engine.vel = new Float32Array(n3);
+  engine.webTarget = new Float32Array(n3);
+  engine.dyn = new Float32Array(n3);
+  engine.orbitR = new Float32Array(count);
+  engine.orbitPhase = new Float32Array(count);
+  engine.orbitTilt = new Float32Array(count);
+  engine.edgeIndices = new Int32Array(count * CONFIG.neighbors * 2);
+  engine.linePositions = new Float32Array(count * CONFIG.neighbors * 6);
+  engine.edgeCount = 0;
+  engine.grid.next = new Int32Array(count);
+
+  for (let i = 0; i < count; i++) {
+    const k = i * 3;
+    engine.positions[k] = (Math.random() - 0.5) * 32;
+    engine.positions[k + 1] = (Math.random() - 0.5) * 20;
+    engine.positions[k + 2] = (Math.random() - 0.5) * 12;
+    engine.vel[k] = (Math.random() - 0.5) * 0.012;
+    engine.vel[k + 1] = (Math.random() - 0.5) * 0.012;
+    engine.vel[k + 2] = (Math.random() - 0.5) * 0.008;
+    engine.webTarget[k] = (Math.random() - 0.5) * 30;
+    engine.webTarget[k + 1] = (Math.random() - 0.5) * 19;
+    engine.webTarget[k + 2] = (Math.random() - 0.5) * 12;
+    const ring = i % ORBIT_RINGS.length;
+    engine.orbitR[i] = ORBIT_RINGS[ring] + (Math.random() - 0.5) * 0.55;
+    engine.orbitPhase[i] = Math.random() * Math.PI * 2;
+    engine.orbitTilt[i] = ORBIT_TILTS[ring];
+  }
+
+  // cached targets depend on the particle count: invalidate them all
+  for (const p of PRESETS) if (p.kind === 'static') p.target = null;
+  presetIndex.get('web').target = engine.webTarget;
+
+  // swap geometries and dispose the old ones
+  const oldP = particleGeometry, oldL = lineGeometry;
+  particleGeometry = new THREE.BufferGeometry();
+  particleAttribute = new THREE.BufferAttribute(engine.positions, 3);
+  particleAttribute.setUsage(THREE.DynamicDrawUsage);
+  particleGeometry.setAttribute('position', particleAttribute);
+  lineGeometry = new THREE.BufferGeometry();
+  lineAttribute = new THREE.BufferAttribute(engine.linePositions, 3);
+  lineAttribute.setUsage(THREE.DynamicDrawUsage);
+  lineGeometry.setAttribute('position', lineAttribute);
+  if (particleSystem) {
+    particleSystem.geometry = particleGeometry;
+    network.geometry = lineGeometry;
+    if (oldP) oldP.dispose();
+    if (oldL) oldL.dispose();
+  }
+
+  engine.morph.active = false;
+  engine.lastEdgeRebuild = -1;
+}
+
+function setDensity(tier) {
+  if (!DENSITIES[tier] || tier === prefs.density) return;
+  prefs.density = tier;
+  savePrefs();
+  const current = engine.activePreset;
+  const restoreId = current ? current.id : 'web';
+  allocateParticles(DENSITIES[tier]);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dprCap()));
+  particleMaterial.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+  // re-form the current preset quickly from the new particle field
+  const p = presetIndex.get(restoreId);
+  ensureTarget(p).then(ok => {
+    startMorph(ok ? p : presetIndex.get('web'), { quick: true });
+  });
+  warmTargets();
+  syncControls();
+  updateStatus();
+}
+
+// Background re-sampling of every preset so later switches are instant.
+function warmTargets() {
+  const gen = allocGeneration;
+  let i = 0;
+  const step = () => {
+    if (gen !== allocGeneration || i >= PRESETS.length) return;
+    const p = PRESETS[i++];
+    if (!p.error && p.kind === 'static' && !p.target) {
+      ensureTarget(p).then(() => setTimeout(step, 40));
+    } else {
+      setTimeout(step, 40);
+    }
+  };
+  step();
+}
+
+// ---------- target preparation ----------
+
+function ensureTarget(preset) {
+  const n = engine.count;
+  if (preset.kind === 'dynamic') return Promise.resolve(true);
+  if (preset.id === 'web') { preset.target = engine.webTarget; return Promise.resolve(true); }
+  if (preset.target && preset.target.length === n * 3) return Promise.resolve(true);
+
+  if (preset.id === 'earth') {
+    try { preset.target = sampleEarth(n); return Promise.resolve(true); }
+    catch (err) { preset.error = true; console.warn(err); return Promise.resolve(false); }
+  }
+  if (preset.id === 'text') {
+    if (!prefs.text) return Promise.resolve(false);
+    try {
+      preset.target = sampleText(prefs.text, n);
+      return Promise.resolve(!!preset.target);
+    } catch (err) { return Promise.resolve(false); }
+  }
+  if (preset.animal) {
+    return sampleAnimal(preset.animal, n)
+      .then(t => { preset.target = t; return true; })
+      .catch(err => { preset.error = true; console.warn(err); return false; });
+  }
+  return Promise.resolve(false);
+}
+
+// ---------- morph engine ----------
+
+function setPreset(id, opts = {}) {
+  const preset = presetIndex.get(id);
+  if (!preset) return;
+  if (preset.error) { toast('This formation could not be sampled.'); return; }
+  if (preset.id === 'text' && !prefs.text) {
+    focusTextInput();
+    toast('Type a short word in Custom Text, then press Morph.');
+    return;
+  }
+  ensureTarget(preset).then(ok => {
+    if (!ok) {
+      toast(preset.id === 'text' ? 'Could not sample that text.' : 'Could not prepare ' + preset.name + '.');
+      return;
+    }
+    startMorph(preset, opts);
+  });
+}
+
+function startMorph(preset, opts = {}) {
+  const e = engine;
+  e.activePreset = preset;
+  prefs.lastPreset = preset.id;
+  savePrefs();
+
+  if (e.paused || opts.instant) {
+    // frozen engine: jump straight to the formation instead of animating
+    let tgt;
+    if (preset.kind === 'dynamic') { computeDynamic(preset, e.simTime, e.dyn); tgt = e.dyn; }
+    else tgt = preset.target || e.webTarget;
+    if (tgt && tgt.length === e.positions.length) e.positions.set(tgt);
+    e.morph.active = false;
+    e.needsRender = true;
+  } else {
+    e.from.set(e.positions);
+    e.morph.active = true;
+    e.morph.start = e.simTime;
+    e.morph.duration = Math.max(0.001, opts.quick ? 1.2 : (reducedMotion ? 1.0 : CONFIG.morphDuration));
+  }
+  e.nextCycleAt = e.simTime + CONFIG.holdDuration + (e.morph.active ? e.morph.duration : 0);
+  e.pulse = 1;
+  e.lastEdgeRebuild = -1;
+  updateHUD(preset);
+  updateLibraryActive(preset.id);
+}
+
+function stepPreset(dir, opts = {}) {
+  const order = PRESETS
+    .map(p => p.id)
+    .filter(id => {
+      const p = presetIndex.get(id);
+      if (p.error) return false;
+      if (id === 'text' && !p.target) return false; // text joins once it has been sampled
+      return true;
+    });
+  if (order.length < 2) return;
+  const cur = engine.activePreset ? order.indexOf(engine.activePreset.id) : -1;
+  let next = (cur + dir) % order.length;
+  if (next < 0) next += order.length;
+  setPreset(order[next], opts);
+}
+
+// ---------- dynamic preset targets (wave / orbit) ----------
+
+function computeDynamic(preset, t, out) {
+  const n = engine.count;
+  if (preset.id === 'wave') {
+    const rows = Math.ceil(n / WAVE_COLS);
+    for (let i = 0; i < n; i++) {
+      const col = i % WAVE_COLS;
+      const row = (i / WAVE_COLS) | 0;
+      const px = (col - WAVE_COLS / 2) * 0.62;
+      const pz = (row - rows / 2) * 0.85;
+      const py = Math.sin(px * 0.24 + t * 0.8) * 1.25
+               + Math.cos(pz * 0.35 + t * 0.6) * 0.8
+               + Math.sin((px + pz) * 0.16 + t) * 0.5;
+      const k = i * 3;
+      out[k] = px;
+      out[k + 1] = py;
+      out[k + 2] = pz;
+    }
+  } else if (preset.id === 'orbit') {
+    const r = engine.orbitR, ph = engine.orbitPhase, tl = engine.orbitTilt;
+    for (let i = 0; i < n; i++) {
+      const a = ph[i] + (1.9 / r[i]) * t;
+      const x0 = Math.cos(a) * r[i];
+      const z0 = Math.sin(a) * r[i];
+      const k = i * 3;
+      out[k] = x0;
+      out[k + 1] = -z0 * Math.sin(tl[i]) + Math.sin(a * 2 + ph[i] * 3) * 0.14;
+      out[k + 2] = z0 * Math.cos(tl[i]);
+    }
+  }
+}
+
+// ---------- connection graph: spatial hash grid ----------
+// Replaces the original O(N²) all-pairs scan. Topology is rebuilt on a
+// throttled interval (faster while morphing); endpoints are refreshed from
+// the persistent edge index list every frame without any allocation.
+
+function rebuildGrid() {
+  const g = engine.grid;
+  const pos = engine.positions;
+  const n = engine.count;
+  const cell = currentLinkDistance();
+  g.cell = cell;
+  g.inv = 1 / cell;
+
+  let minx = Infinity, miny = Infinity, minz = Infinity;
+  let maxx = -Infinity, maxy = -Infinity, maxz = -Infinity;
+  for (let i = 0; i < n * 3; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+    if (x < minx) minx = x; if (x > maxx) maxx = x;
+    if (y < miny) miny = y; if (y > maxy) maxy = y;
+    if (z < minz) minz = z; if (z > maxz) maxz = z;
+  }
+
+  g.ox = minx - cell * 0.5;
+  g.oy = miny - cell * 0.5;
+  g.oz = minz - cell * 0.5;
+  g.nx = Math.max(1, Math.ceil((maxx + cell * 0.5 - g.ox) / cell));
+  g.ny = Math.max(1, Math.ceil((maxy + cell * 0.5 - g.oy) / cell));
+  g.nz = Math.max(1, Math.ceil((maxz + cell * 0.5 - g.oz) / cell));
+
+  const total = g.nx * g.ny * g.nz;
+  if (!g.heads || g.cellsAlloc < total) {
+    g.heads = new Int32Array(total);
+    g.cellsAlloc = total;
+  }
+  g.heads.fill(-1, 0, total);
+  if (!g.next || g.next.length < n) g.next = new Int32Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const k = i * 3;
+    let cx = ((pos[k] - g.ox) * g.inv) | 0;
+    let cy = ((pos[k + 1] - g.oy) * g.inv) | 0;
+    let cz = ((pos[k + 2] - g.oz) * g.inv) | 0;
+    if (cx < 0) cx = 0; else if (cx >= g.nx) cx = g.nx - 1;
+    if (cy < 0) cy = 0; else if (cy >= g.ny) cy = g.ny - 1;
+    if (cz < 0) cz = 0; else if (cz >= g.nz) cz = g.nz - 1;
+    const ci = cx + cy * g.nx + cz * g.nx * g.ny;
+    g.next[i] = g.heads[ci];
+    g.heads[ci] = i;
+  }
+}
+
+function rebuildEdges() {
+  rebuildGrid();
+  const g = engine.grid;
+  const pos = engine.positions;
+  const n = engine.count;
+  const edges = engine.edgeIndices;
+  const maxEdges = edges.length >> 1;
+  const limitSq = currentLinkDistance() * currentLinkDistance();
+  let count = 0;
+
+  for (let i = 0; i < n; i++) {
+    const a = i * 3;
+    const ax = pos[a], ay = pos[a + 1], az = pos[a + 2];
+    let cx = ((ax - g.ox) * g.inv) | 0;
+    let cy = ((ay - g.oy) * g.inv) | 0;
+    let cz = ((az - g.oz) * g.inv) | 0;
+    if (cx < 0) cx = 0; else if (cx >= g.nx) cx = g.nx - 1;
+    if (cy < 0) cy = 0; else if (cy >= g.ny) cy = g.ny - 1;
+    if (cz < 0) cz = 0; else if (cz >= g.nz) cz = g.nz - 1;
+
+    // three nearest neighbours (any direction, as in the original engine);
+    // only forward links (j > i) are drawn, so each edge is written once
+    let d0 = Infinity, j0 = -1, d1 = Infinity, j1 = -1, d2 = Infinity, j2 = -1;
+
+    for (let dz = -1; dz <= 1; dz++) {
+      const z = cz + dz;
+      if (z < 0 || z >= g.nz) continue;
+      for (let dy = -1; dy <= 1; dy++) {
+        const y = cy + dy;
+        if (y < 0 || y >= g.ny) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = cx + dx;
+          if (x < 0 || x >= g.nx) continue;
+          let j = g.heads[x + y * g.nx + z * g.nx * g.ny];
+          while (j !== -1) {
+            if (j !== i) {
+              const b = j * 3;
+              const ddx = pos[b] - ax, ddy = pos[b + 1] - ay, ddz = pos[b + 2] - az;
+              const d = ddx * ddx + ddy * ddy + ddz * ddz;
+              if (d < d0) { d2 = d1; j2 = j1; d1 = d0; j1 = j0; d0 = d; j0 = j; }
+              else if (d < d1) { d2 = d1; j2 = j1; d1 = d; j1 = j; }
+              else if (d < d2) { d2 = d; j2 = j; }
+            }
+            j = g.next[j];
+          }
+        }
+      }
+    }
+
+    if (j0 > i && d0 <= limitSq && count < maxEdges) { edges[count * 2] = i; edges[count * 2 + 1] = j0; count++; }
+    if (j1 > i && d1 <= limitSq && count < maxEdges) { edges[count * 2] = i; edges[count * 2 + 1] = j1; count++; }
+    if (j2 > i && d2 <= limitSq && count < maxEdges) { edges[count * 2] = i; edges[count * 2 + 1] = j2; count++; }
+  }
+
+  engine.edgeCount = count;
+  engine.lastEdgeRebuild = engine.simTime;
+}
+
+function refreshLines() {
+  const pos = engine.positions;
+  const lp = engine.linePositions;
+  const ei = engine.edgeIndices;
+  const n = engine.edgeCount;
+  for (let e = 0; e < n; e++) {
+    const a = ei[e * 2] * 3;
+    const b = ei[e * 2 + 1] * 3;
+    const k = e * 6;
+    lp[k] = pos[a];     lp[k + 1] = pos[a + 1]; lp[k + 2] = pos[a + 2];
+    lp[k + 3] = pos[b]; lp[k + 4] = pos[b + 1]; lp[k + 5] = pos[b + 2];
+  }
+  lineAttribute.needsUpdate = true;
+  lineGeometry.setDrawRange(0, n * 2);
+}
+
+// ---------- ambient bottom wave (from the original engine) ----------
+
+const WAVE_GRID_COLS = 100;
+const WAVE_GRID_ROWS = 23;
 
 function updateBottomWave(time) {
-
   let lineIndex = 0;
-
-  for (let y = 0; y < WAVE_ROWS; y++) {
-
-    for (let x = 0; x < WAVE_COLS; x++) {
-
-      const index = y * WAVE_COLS + x;
+  for (let y = 0; y < WAVE_GRID_ROWS; y++) {
+    for (let x = 0; x < WAVE_GRID_COLS; x++) {
+      const index = y * WAVE_GRID_COLS + x;
       const i = index * 3;
-
-      const px = (x - WAVE_COLS / 2) * 0.43;
-      const pz = (y - WAVE_ROWS / 2) * 0.43;
-
-      const wave1 =
-        Math.sin(px * 0.24 + time * 0.8) * 1.1;
-
-      const wave2 =
-        Math.cos(pz * 0.35 + time * 0.6) * 0.65;
-
-      const wave3 =
-        Math.sin((px + pz) * 0.16 + time) * 0.4;
-
-      const py = wave1 + wave2 + wave3;
-
+      const px = (x - WAVE_GRID_COLS / 2) * 0.43;
+      const pz = (y - WAVE_GRID_ROWS / 2) * 0.43;
+      const py = Math.sin(px * 0.24 + time * 0.8) * 1.1
+               + Math.cos(pz * 0.35 + time * 0.6) * 0.65
+               + Math.sin((px + pz) * 0.16 + time) * 0.4;
       wavePositions[i] = px;
       wavePositions[i + 1] = py;
       wavePositions[i + 2] = pz;
-
-      // HORIZONTAL CONNECTION
-
-      if (x < WAVE_COLS - 1) {
-
+      if (x < WAVE_GRID_COLS - 1) {
         const next = i + 3;
-
         waveLinePositions[lineIndex++] = px;
         waveLinePositions[lineIndex++] = py;
         waveLinePositions[lineIndex++] = pz;
-
         waveLinePositions[lineIndex++] = wavePositions[next];
         waveLinePositions[lineIndex++] = wavePositions[next + 1];
         waveLinePositions[lineIndex++] = wavePositions[next + 2];
-
       }
-
-      // DEPTH CONNECTION
-
-      if (y < WAVE_ROWS - 1) {
-
-        const next = (index + WAVE_COLS) * 3;
-
+      if (y < WAVE_GRID_ROWS - 1) {
+        const next = (index + WAVE_GRID_COLS) * 3;
         waveLinePositions[lineIndex++] = px;
         waveLinePositions[lineIndex++] = py;
         waveLinePositions[lineIndex++] = pz;
-
         waveLinePositions[lineIndex++] = wavePositions[next];
         waveLinePositions[lineIndex++] = wavePositions[next + 1];
         waveLinePositions[lineIndex++] = wavePositions[next + 2];
-
       }
-
     }
-
   }
-
   waveAttribute.needsUpdate = true;
   waveLineAttribute.needsUpdate = true;
-
 }
 
-// ======================================
-// UPDATE ANIMAL CONNECTIONS
-// ======================================
+// ---------- themes ----------
 
-function updateConnections() {
+const THEME_SCENE = {
+  dark: {
+    bg: CONFIG.backgroundDark, particle: [1.0, 0.34, 0.015], alpha: 1.0,
+    blending: THREE.AdditiveBlending, line: 0xFF7900, lineOpacity: 0.22,
+    waveDot: 0xFFAD55, waveLine: 0xFF7900, meta: '#090909'
+  },
+  light: {
+    bg: CONFIG.backgroundLight, particle: [0.45, 0.22, 0.04], alpha: 1.35,
+    blending: THREE.NormalBlending, line: 0xB24E00, lineOpacity: 0.34,
+    waveDot: 0xC0681A, waveLine: 0xB24E00, meta: '#f4efe6'
+  }
+};
 
-  let edgeCount = 0;
+function applyTheme(theme) {
+  prefs.theme = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = prefs.theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', THEME_SCENE[prefs.theme].meta);
+  if (renderer) {
+    const t = THEME_SCENE[prefs.theme];
+    scene.background.setHex(t.bg);
+    particleMaterial.uniforms.uColor.value.setRGB(t.particle[0], t.particle[1], t.particle[2]);
+    particleMaterial.uniforms.uAlpha.value = t.alpha;
+    particleMaterial.blending = t.blending;
+    lineMaterial.color.setHex(t.line);
+    lineMaterial.blending = t.blending;
+    waveMaterial.color.setHex(t.waveDot);
+    waveMaterial.blending = t.blending;
+    waveLineMaterial.color.setHex(t.waveLine);
+    waveLineMaterial.blending = t.blending;
+    updateLineOpacity();
+    engine.needsRender = true;
+  }
+  const tb = $('themeBtn');
+  if (tb) tb.setAttribute('aria-label', prefs.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+  savePrefs();
+}
 
-  const limitSq =
-    CONFIG.connectionDistance ** 2;
+function updateLineOpacity() {
+  if (!lineMaterial) return;
+  const base = THEME_SCENE[prefs.theme].lineOpacity;
+  lineMaterial.opacity = Math.min(0.55, base * prefs.links + engine.pulse * 0.12);
+}
 
-  for (let i = 0; i < N; i++) {
+// ---------- simulation step ----------
 
-    const a = i * 3;
+function stepScene(delta) {
+  const e = engine;
+  const pos = e.positions;
+  const n = e.count;
 
-    let nearest = [
-      [Infinity, -1],
-      [Infinity, -1],
-      [Infinity, -1]
-    ];
+  if (e.appReady && prefs.autoMorph && !e.morph.active && e.simTime >= e.nextCycleAt) {
+    stepPreset(1, { auto: true });
+  }
 
-    for (let j = 0; j < N; j++) {
-
-      if (i === j) continue;
-
-      const b = j * 3;
-
-      const dx = positions[a] - positions[b];
-      const dy = positions[a + 1] - positions[b + 1];
-      const dz = positions[a + 2] - positions[b + 2];
-
-      const d = dx*dx + dy*dy + dz*dz;
-
-      if (d < nearest[0][0]) {
-
-        nearest[2] = nearest[1];
-        nearest[1] = nearest[0];
-        nearest[0] = [d, j];
-
-      } else if (d < nearest[1][0]) {
-
-        nearest[2] = nearest[1];
-        nearest[1] = [d, j];
-
-      } else if (d < nearest[2][0]) {
-
-        nearest[2] = [d, j];
-
+  if (e.morph.active) {
+    const m = e.morph;
+    const p = Math.min((e.simTime - m.start) / m.duration, 1);
+    const eased = p * p * (3 - 2 * p);
+    const tgt = currentTargetArray();
+    const from = e.from;
+    const len = n * 3;
+    for (let i = 0; i < len; i++) pos[i] = from[i] + (tgt[i] - from[i]) * eased;
+    if (p >= 1) m.active = false;
+  } else {
+    const preset = e.activePreset;
+    if (preset && preset.kind === 'static' && preset.target && preset.breathe) {
+      // animals & text: hold the silhouette with the original breathing motion
+      const t = preset.target;
+      const time = e.simTime;
+      for (let i = 0; i < n; i++) {
+        const k = i * 3;
+        pos[k] = t[k];
+        pos[k + 1] = t[k + 1];
+        pos[k + 2] = t[k + 2] + Math.sin(time * 1.2 + i * 0.035) * 0.07;
       }
-
+    } else if (preset && preset.kind === 'dynamic') {
+      computeDynamic(preset, e.simTime, pos);
+    } else {
+      // particle web drift / freshly reallocated field / earth at rest
+      const v = e.vel;
+      for (let i = 0; i < n; i++) {
+        const k = i * 3;
+        pos[k] += v[k];
+        pos[k + 1] += v[k + 1];
+        pos[k + 2] += v[k + 2];
+        if (pos[k] > 17) { pos[k] = 17; v[k] = -Math.abs(v[k]); }
+        else if (pos[k] < -17) { pos[k] = -17; v[k] = Math.abs(v[k]); }
+        if (pos[k + 1] > 11) { pos[k + 1] = 11; v[k + 1] = -Math.abs(v[k + 1]); }
+        else if (pos[k + 1] < -11) { pos[k + 1] = -11; v[k + 1] = Math.abs(v[k + 1]); }
+        if (pos[k + 2] > 7) { pos[k + 2] = 7; v[k + 2] = -Math.abs(v[k + 2]); }
+        else if (pos[k + 2] < -7) { pos[k + 2] = -7; v[k + 2] = Math.abs(v[k + 2]); }
+      }
     }
-
-    for (const [distance, j] of nearest) {
-
-      if (
-        j <= i ||
-        j < 0 ||
-        distance > limitSq
-      ) continue;
-
-      const b = j * 3;
-      const k = edgeCount * 6;
-
-      linePositions[k] = positions[a];
-      linePositions[k + 1] = positions[a + 1];
-      linePositions[k + 2] = positions[a + 2];
-
-      linePositions[k + 3] = positions[b];
-      linePositions[k + 4] = positions[b + 1];
-      linePositions[k + 5] = positions[b + 2];
-
-      edgeCount++;
-
-    }
-
-  }
-
-  lineGeometry.setDrawRange(0, edgeCount * 2);
-
-  lineAttribute.needsUpdate = true;
-
-}
-
-// ======================================
-// MAIN ANIMATION
-// ======================================
-
-function animate() {
-
-  requestAnimationFrame(animate);
-
-  const time = clock.getElapsedTime();
-
-  // AUTO ANIMAL TRANSITIONS
-
-  if (
-    autoPlay &&
-    !isMorphing &&
-    time >= nextCycleAt
-  ) {
-    morphTo(activeIndex + 1);
-  }
-
-  // ANIMAL MORPHING
-
-  if (isMorphing) {
-
-    const progress = Math.min(
-      (time - morphStart) / CONFIG.morphDuration,
-      1
-    );
-
-    const eased =
-      progress * progress * (3 - 2 * progress);
-
-    const target = targets[activeIndex];
-
-    for (let i = 0; i < N * 3; i++) {
-
-      positions[i] =
-        fromPositions[i] +
-        (target[i] - fromPositions[i]) * eased;
-
-    }
-
-    if (progress >= 1) {
-      isMorphing = false;
-    }
-
-  }
-
-  // INITIAL PARTICLE WEB
-
-  else if (activeIndex === -1) {
-
-    for (let i = 0; i < N; i++) {
-
-      const k = i * 3;
-      const v = velocities[i];
-
-      positions[k] += v.x;
-      positions[k + 1] += v.y;
-      positions[k + 2] += v.z;
-
-      if (Math.abs(positions[k]) > 17) v.x *= -1;
-      if (Math.abs(positions[k + 1]) > 11) v.y *= -1;
-      if (Math.abs(positions[k + 2]) > 7) v.z *= -1;
-
-    }
-
-  }
-
-  // SUBTLE ANIMAL MOVEMENT
-
-  else {
-
-    const target = targets[activeIndex];
-
-    for (let i = 0; i < N; i++) {
-
-      const k = i * 3;
-
-      positions[k] =
-        target[k];
-
-      positions[k + 1] =
-        target[k + 1];
-
-      positions[k + 2] =
-        target[k + 2] +
-        Math.sin(time * 1.2 + i * 0.035) * 0.07;
-
-    }
-
   }
 
   particleAttribute.needsUpdate = true;
 
-  // ANIMAL NETWORK
-
-  updateConnections();
-
-  // BOTTOM WAVE
-
-  updateBottomWave(time);
-
-  // CAMERA
-
-  camera.position.x +=
-    (targetX - camera.position.x) * 0.025;
-
-  camera.position.y +=
-    (targetY - camera.position.y) * 0.025;
-
-  camera.lookAt(0, 0, 0);
-
-  // GLOW PULSE
-
-  pulse *= 0.95;
-
-  lineMaterial.opacity =
-    0.22 + pulse * 0.12;
-
-  renderer.render(scene, camera);
-
-}
-
-// ======================================
-// LOAD ANIMALS
-// ======================================
-
-async function init() {
-
-  label.textContent = "LOADING";
-
-  description.textContent =
-    "Preparing particle formations...";
-
-  try {
-
-    targets = await Promise.all(
-      animals.map(animal => createTarget(animal))
-    );
-
-    label.textContent = "PARTICLE WEB";
-
-    description.textContent =
-      "A living network of interconnected particles";
-
-    animate();
-
-  } catch (error) {
-
-    console.error(error);
-
-    label.textContent = "LOAD ERROR";
-
-    description.textContent =
-      "Could not load animal formations.";
-
+  if (prefs.connections) {
+    const interval = e.morph.active ? CONFIG.rebuildIntervalMorph : CONFIG.rebuildInterval;
+    if (e.lastEdgeRebuild < 0 || e.simTime - e.lastEdgeRebuild >= interval) rebuildEdges();
+    refreshLines();
   }
 
+  if (prefs.ambientWave && waveGroup.visible) updateBottomWave(e.simTime);
+
+  // camera parallax (original mouse response)
+  camera.position.x += (pointerX - camera.position.x) * 0.025;
+  camera.position.y += (pointerY - camera.position.y) * 0.025;
+  camera.lookAt(0, 0, 0);
+
+  if (prefs.autoRotate) formationGroup.rotation.y += delta * 0.12 * prefs.speed;
+
+  e.pulse *= 0.95;
+  updateLineOpacity();
+}
+
+// ---------- render loop ----------
+
+function startLoop() {
+  if (rafId) return;
+  clock.getDelta();
+  const frame = () => {
+    rafId = requestAnimationFrame(frame);
+    if (engine.contextLost) return;
+    const delta = Math.min(clock.getDelta(), 0.1); // clamps hidden-tab time jumps
+    if (!engine.paused) {
+      engine.simTime += delta * prefs.speed;
+      stepScene(delta);
+      renderer.render(scene, camera);
+      engine.frames++;
+    } else if (engine.needsRender) {
+      renderer.render(scene, camera);
+      engine.needsRender = false;
+    }
+  };
+  rafId = requestAnimationFrame(frame);
+}
+
+function renderOnce() {
+  if (renderer && !engine.contextLost) renderer.render(scene, camera);
+}
+// ======================================
+// UI — toast, status, HUD, library, controls
+// ======================================
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3400);
+}
+
+function updateStatus() {
+  const wrap = $('statusWrap'), text = $('statusText');
+  if (!wrap) return;
+  wrap.classList.toggle('paused', engine.paused);
+  text.textContent = engine.paused
+    ? ('PAUSED · ' + engine.count + ' PTS')
+    : ('LIVE · ' + engine.fps + ' FPS · ' + engine.count + ' PTS');
+}
+
+// FPS meter + one-time performance hint (real measurement, no guessing)
+setInterval(() => {
+  if (!engine.appReady || !renderer) return;
+  const now = performance.now();
+  const dt = (now - engine.fpsAt) / 1000;
+  if (dt > 0.2) engine.fps = Math.round(engine.frames / dt);
+  engine.frames = 0;
+  engine.fpsAt = now;
+  updateStatus();
+  if (engine.fps > 0 && engine.fps < 26 && !engine.paused) {
+    engine.lowFpsStreak++;
+    if (engine.lowFpsStreak === 8 && prefs.density !== 'low') {
+      toast('Running slow? Try the LOW particle density in Controls.');
+    }
+  } else {
+    engine.lowFpsStreak = 0;
+  }
+}, 500);
+
+function updateHUD(preset) {
+  const idx = PRESETS.indexOf(preset) + 1;
+  $('hudCat').textContent = preset.cat + ' · ' +
+    String(idx).padStart(2, '0') + ' / ' + String(PRESETS.length).padStart(2, '0');
+  $('hudName').textContent =
+    (preset.id === 'text' && prefs.text) ? prefs.text.toUpperCase() : preset.name;
+  $('hudTag').textContent = preset.tag;
+  $('hudDesc').textContent = preset.desc;
+  $('hudHint').textContent = preset.hint;
+}
+
+function updateLibraryActive(id) {
+  document.querySelectorAll('.library-item').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.preset === id);
+  });
+}
+
+function buildLibrary() {
+  const scroll = $('libraryScroll');
+  const groups = [
+    { label: 'PARTICLE WEB', ids: ['web'] },
+    { label: 'ANIMALS', ids: animals.map(a => a.name.toLowerCase()) },
+    { label: 'EARTH', ids: ['earth'] },
+    { label: 'WAVE', ids: ['wave'] },
+    { label: 'ORBIT', ids: ['orbit'] },
+    { label: 'CUSTOM TEXT', ids: ['text'] }
+  ];
+  const frag = document.createDocumentFragment();
+  let counter = 0;
+
+  for (const g of groups) {
+    const head = document.createElement('div');
+    head.className = 'library-group';
+    head.textContent = g.label;
+    frag.appendChild(head);
+
+    for (const id of g.ids) {
+      counter++;
+      const preset = presetIndex.get(id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'library-item';
+      btn.dataset.preset = id;
+      btn.setAttribute('aria-label', 'Morph particles into ' + preset.name);
+      const idx = document.createElement('span');
+      idx.className = 'idx';
+      idx.textContent = String(counter).padStart(2, '0');
+      const name = document.createElement('span');
+      name.textContent = preset.name;
+      btn.appendChild(idx);
+      btn.appendChild(name);
+      btn.addEventListener('click', () => setPreset(id));
+      frag.appendChild(btn);
+
+      if (id === 'text') {
+        const tool = document.createElement('div');
+        tool.className = 'text-tool';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.id = 'textInput';
+        input.maxLength = 24;
+        input.placeholder = 'Type a word…';
+        input.autocomplete = 'off';
+        input.spellcheck = false;
+        input.setAttribute('aria-label', 'Custom text to sample into particles');
+        input.value = prefs.text;
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'btn';
+        go.id = 'textMorphBtn';
+        go.textContent = 'MORPH';
+        go.setAttribute('aria-label', 'Morph particles into the typed text');
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); submitText(); }
+          e.stopPropagation(); // never trigger global shortcuts while typing
+        });
+        go.addEventListener('click', submitText);
+        tool.appendChild(input);
+        tool.appendChild(go);
+        frag.appendChild(tool);
+      }
+    }
+  }
+  scroll.appendChild(frag);
+}
+
+function focusTextInput() {
+  const i = $('textInput');
+  if (i) i.focus();
+}
+
+function submitText() {
+  const input = $('textInput');
+  const val = (input ? input.value : '').trim().slice(0, 24);
+  if (!val) { toast('Type a short word first.'); focusTextInput(); return; }
+  prefs.text = val;
+  savePrefs();
+  const p = presetIndex.get('text');
+  p.target = null;
+  ensureTarget(p).then(ok => {
+    if (!ok) { toast('Could not sample "' + val + '".'); return; }
+    startMorph(p, {});
+    toast('"' + val.toUpperCase() + '" sampled into ' + engine.count + ' particles.');
+  });
+}
+
+function syncControls() {
+  $('densityLow').setAttribute('aria-pressed', String(prefs.density === 'low'));
+  $('densityStd').setAttribute('aria-pressed', String(prefs.density === 'standard'));
+  $('densityHigh').setAttribute('aria-pressed', String(prefs.density === 'high'));
+  $('scaleRange').value = prefs.scale;
+  $('scaleOut').textContent = (+prefs.scale).toFixed(1);
+  $('speedRange').value = prefs.speed;
+  $('speedOut').textContent = (+prefs.speed).toFixed(2).replace(/\.?0+$/, '') + '×';
+  $('linkRange').value = prefs.links;
+  $('linkOut').textContent = Math.round(prefs.links * 100) + '%';
+  $('connToggle').checked = prefs.connections;
+  $('rotateToggle').checked = prefs.autoRotate;
+  $('autoToggle').checked = prefs.autoMorph;
+  $('waveToggle').checked = prefs.ambientWave;
+  $('pauseLabel').textContent = engine.paused ? 'RESUME' : 'PAUSE';
+  $('pauseBtn').setAttribute('aria-pressed', String(engine.paused));
+  $('presetCount').textContent = PRESETS.length + ' FORMS';
 }
 
 // ======================================
-// RESIZE
+// PLAYBACK & CREATOR TOOLS
 // ======================================
 
-window.addEventListener('resize', () => {
+function togglePause() {
+  engine.paused = !engine.paused;
+  if (engine.paused) { engine.needsRender = true; renderOnce(); }
+  syncControls();
+  updateStatus();
+}
 
-  camera.aspect = innerWidth / innerHeight;
+function resetDefaults() {
+  const oldDensity = prefs.density;
+  prefs.scale = DEFAULT_PREFS.scale;
+  prefs.speed = DEFAULT_PREFS.speed;
+  prefs.links = 1;
+  prefs.connections = true;
+  prefs.autoRotate = DEFAULT_PREFS.autoRotate;
+  prefs.autoMorph = true;
+  prefs.ambientWave = true;
+  if (DEFAULT_PREFS.density !== oldDensity) {
+    prefs.density = oldDensity; // let setDensity() see this as a change
+    setDensity(DEFAULT_PREFS.density);
+  }
+  particleMaterial.uniforms.uSize.value = prefs.scale;
+  network.visible = prefs.connections;
+  waveGroup.visible = prefs.ambientWave;
+  updateLineOpacity();
+  engine.lastEdgeRebuild = -1;
+  engine.nextCycleAt = engine.simTime + 1.5;
+  syncControls();
+  savePrefs();
+  toast('Controls reset to defaults.');
+}
 
-  camera.updateProjectionMatrix();
+function exportPNG() {
+  try {
+    renderOnce(); // fresh frame in the same task, so the buffer is readable
+    const url = renderer.domElement.toDataURL('image/png');
+    const a = document.createElement('a');
+    const d = new Date();
+    const pad = x => String(x).padStart(2, '0');
+    const stamp = '' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
+      '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+    a.href = url;
+    a.download = 'particle-engine-' + (engine.activePreset ? engine.activePreset.id : 'scene') + '-' + stamp + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('PNG exported — check your downloads.');
+  } catch (err) {
+    console.warn('Export failed', err);
+    toast('Export failed: ' + (err && err.message ? err.message : 'canvas unavailable'));
+  }
+}
 
-  renderer.setSize(innerWidth, innerHeight);
+function toggleFullscreen() {
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) { toast('Fullscreen is not available in this browser.'); return; }
+    const p = req.call(el);
+    if (p && p.catch) p.catch(() => toast('Fullscreen was blocked by the browser.'));
+  } else {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) exit.call(document);
+  }
+}
 
-  renderer.setPixelRatio(
-    Math.min(devicePixelRatio, 2)
+// ======================================
+// FOCUS MODE — timestamp-based, survives
+// background tabs; independent of scene
+// pause and auto-morph.
+// ======================================
+
+const focusState = {
+  state: 'idle', // idle | running | paused | complete
+  endAt: 0,
+  remainingS: CONFIG.focusDuration,
+  saved: null,
+  scene: 'wave',
+  timer: null
+};
+
+function focusStart() {
+  if (focusState.state === 'running') return;
+  if (focusState.state === 'complete' || focusState.state === 'idle') {
+    focusState.remainingS = CONFIG.focusDuration;
+    focusState.saved = { speed: prefs.speed, autoMorph: prefs.autoMorph };
+    // calm scene: slower motion, no auto-cycling, quiet formation
+    prefs.speed = Math.min(prefs.speed, 0.35);
+    prefs.autoMorph = false;
+    const cur = engine.activePreset ? engine.activePreset.id : 'web';
+    if (cur !== 'wave' && cur !== 'web') setPreset(focusState.scene);
+    savePrefs();
+    syncControls();
+  }
+  focusState.state = 'running';
+  focusState.endAt = Date.now() + focusState.remainingS * 1000;
+  clearInterval(focusState.timer);
+  focusState.timer = setInterval(focusTick, 250);
+  focusRender();
+}
+
+function focusTick() {
+  if (focusState.state !== 'running') return;
+  const leftS = Math.max(0, (focusState.endAt - Date.now()) / 1000);
+  focusRenderTime(leftS);
+  if (leftS <= 0) focusComplete();
+}
+
+function focusComplete() {
+  focusState.state = 'complete';
+  focusState.remainingS = 0;
+  clearInterval(focusState.timer);
+  restoreCalmSettings();
+  engine.pulse = 1.3; // one gentle flare through the network, no alarm
+  toast('Focus session complete — take a short breath.');
+  focusRender();
+}
+
+function focusPauseToggle() {
+  if (focusState.state === 'running') {
+    focusState.remainingS = Math.max(0, (focusState.endAt - Date.now()) / 1000);
+    focusState.state = 'paused';
+    clearInterval(focusState.timer);
+  } else if (focusState.state === 'paused') {
+    focusState.state = 'running';
+    focusState.endAt = Date.now() + focusState.remainingS * 1000;
+    focusState.timer = setInterval(focusTick, 250);
+  }
+  focusRender();
+}
+
+function focusStop() {
+  clearInterval(focusState.timer);
+  focusState.state = 'idle';
+  focusState.remainingS = CONFIG.focusDuration;
+  restoreCalmSettings();
+  focusRender();
+}
+
+function restoreCalmSettings() {
+  if (focusState.saved) {
+    prefs.speed = focusState.saved.speed;
+    prefs.autoMorph = focusState.saved.autoMorph;
+    focusState.saved = null;
+    savePrefs();
+    syncControls();
+  }
+}
+
+function setCalmScene(sceneId) {
+  focusState.scene = sceneId;
+  $('calmWaveBtn').setAttribute('aria-pressed', String(sceneId === 'wave'));
+  $('calmWebBtn').setAttribute('aria-pressed', String(sceneId === 'web'));
+  if (focusState.state === 'running' || focusState.state === 'paused') setPreset(sceneId);
+}
+
+function focusRenderTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  $('focusTime').textContent = String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+}
+
+function focusRender() {
+  $('focusHud').hidden = focusState.state === 'idle';
+  if (focusState.state !== 'idle') {
+    focusRenderTime(focusState.state === 'running'
+      ? Math.max(0, (focusState.endAt - Date.now()) / 1000)
+      : focusState.remainingS);
+    $('focusState').textContent =
+      focusState.state === 'paused' ? 'PAUSED' :
+      focusState.state === 'complete' ? 'COMPLETE' : 'FOCUS';
+    $('focusPauseBtn').textContent = focusState.state === 'paused' ? 'RESUME' : 'PAUSE';
+  }
+  const top = $('focusTopBtn');
+  const topLabel = top.querySelector('.label-sm');
+  if (topLabel) topLabel.textContent = focusState.state === 'idle' ? 'FOCUS 25:00' : 'END FOCUS';
+  const start = $('focusStartBtn');
+  const startLabel = start.textContent.trim().startsWith('START') || start.dataset.on === '1'
+    ? 'START 25:00'
+    : (focusState.state === 'complete' ? 'RESTART 25:00' : 'FOCUS RUNNING');
+  start.textContent = focusState.state === 'idle' || focusState.state === 'complete' ? startLabel : 'FOCUS RUNNING…';
+  start.dataset.on = focusState.state === 'idle' ? '1' : '0';
+}
+
+// ======================================
+// LOADER — honest progress tied to real
+// initialization steps (preset sampling),
+// with the particle Earth as the intro.
+// ======================================
+
+function setProgress(done, total) {
+  $('loadFill').style.width = Math.round(done / total * 100) + '%';
+  $('loadCount').textContent = done + ' / ' + total + ' FORMS';
+}
+
+function waitUntil(fn, timeoutMs) {
+  return new Promise(resolve => {
+    const t0 = performance.now();
+    const check = () => {
+      if (fn() || performance.now() - t0 > timeoutMs) { resolve(); return; }
+      setTimeout(check, 80);
+    };
+    check();
+  });
+}
+
+async function runLoader() {
+  const loaderEl = $('loader');
+  let visited = false;
+  try { visited = sessionStorage.getItem(CONFIG.sessionKey) === '1'; } catch (e) { /* storage blocked */ }
+
+  const introDur = visited ? 0.9 : (reducedMotion ? 0.8 : 2.4);
+  const minMs = visited ? 350 : introDur * 1000 + 500;
+
+  $('loadStatus').textContent = 'Preparing the particle Earth…';
+
+  // Earth first: it is synchronous (math + canvas), so the intro can start now
+  try { presetIndex.get('earth').target = sampleEarth(engine.count); }
+  catch (err) { console.warn('Earth sampling failed', err); }
+  const earthOk = !!presetIndex.get('earth').target;
+
+  const total = 1 + animals.length;
+  setProgress(earthOk ? 1 : 0, total);
+  $('loadStatus').textContent = earthOk
+    ? 'Sampling animal silhouettes…'
+    : 'Earth unavailable — starting the particle web…';
+
+  // intro morph: scattered particles gather into the Earth
+  const introPreset = earthOk ? presetIndex.get('earth') : presetIndex.get('web');
+  engine.activePreset = introPreset;
+  engine.from.set(engine.positions);
+  engine.morph.active = true;
+  engine.morph.start = engine.simTime;
+  engine.morph.duration = introDur;
+  engine.nextCycleAt = Infinity; // no auto-morph while loading
+  updateHUD(introPreset);
+
+  const t0 = performance.now();
+
+  // sample every animal in parallel — each completion advances real progress
+  const jobs = PRESETS.filter(p => p.animal).map(p =>
+    ensureTarget(p).then(() => {
+      setProgress(Math.min(total - 1, (earthOk ? 1 : 0) + PRESETS.filter(q => q.animal && q.target).length), total);
+    })
   );
+  await Promise.all(jobs);
+  setProgress(total, total);
 
-  particleMaterial.uniforms.uPixelRatio.value =
-    renderer.getPixelRatio();
+  // mark failed formations in the library
+  document.querySelectorAll('.library-item').forEach(btn => {
+    const p = presetIndex.get(btn.dataset.preset);
+    if (p && p.error) btn.classList.add('error');
+  });
 
-});
+  // fade into the studio only after the intro landed and first renders happened
+  await waitUntil(() => {
+    const landed = !engine.morph.active ||
+      (engine.simTime - engine.morph.start) >= engine.morph.duration * 0.92;
+    return performance.now() - t0 >= minMs && landed && engine.frames > 2;
+  }, 9000);
 
-// START
-init();
+  loaderEl.classList.add('done');
+  setTimeout(() => loaderEl.classList.add('gone'), 800);
+  try { sessionStorage.setItem(CONFIG.sessionKey, '1'); } catch (e) { /* storage blocked */ }
 
+  const app = $('app');
+  app.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => app.classList.add('in')));
+
+  engine.appReady = true;
+  engine.nextCycleAt = engine.simTime + CONFIG.firstCycleDelay + CONFIG.morphDuration;
+
+  const startId = (presetIndex.has(prefs.lastPreset) && !presetIndex.get(prefs.lastPreset).error)
+    ? prefs.lastPreset : 'web';
+  setPreset(startId);
+  updateStatus();
+  warmTargets();
+}
+
+// ======================================
+// FALLBACK
+// ======================================
+
+const FALLBACK_MESSAGES = {
+  webgl: 'This browser could not start WebGL, the 3D technology the particle stage is built on. Everything here runs locally in your browser — no installation, no account.',
+  init: 'The 3D renderer failed to initialize. WebGL may be disabled, or the GPU driver may have blocked it.',
+  context: 'The WebGL context was lost — this can happen after a GPU or driver reset. Your settings are saved locally; reload the page to restore the studio.'
+};
+
+function showFallback(reason) {
+  $('fallbackMsg').textContent = FALLBACK_MESSAGES[reason] || FALLBACK_MESSAGES.init;
+  $('fallback').classList.add('show');
+}
+
+function hideFallback() {
+  $('fallback').classList.remove('show');
+}
+
+// ======================================
+// EVENTS
+// ======================================
+
+function wireEvents() {
+  // action bar + top bar
+  $('nextBtn').addEventListener('click', () => stepPreset(1));
+  $('prevBtn').addEventListener('click', () => stepPreset(-1));
+  $('pauseBtn').addEventListener('click', togglePause);
+  $('resetBtn').addEventListener('click', resetDefaults);
+  $('exportBtn').addEventListener('click', exportPNG);
+  $('fsTopBtn').addEventListener('click', toggleFullscreen);
+  $('fsBtn').addEventListener('click', toggleFullscreen);
+  $('themeBtn').addEventListener('click', () => applyTheme(prefs.theme === 'dark' ? 'light' : 'dark'));
+
+  // inspector inputs — live tweaks only, nothing restarts the engine
+  const scale = $('scaleRange');
+  scale.addEventListener('input', () => {
+    prefs.scale = +scale.value;
+    $('scaleOut').textContent = prefs.scale.toFixed(1);
+    particleMaterial.uniforms.uSize.value = prefs.scale;
+    engine.needsRender = true;
+    savePrefs();
+  });
+
+  const speed = $('speedRange');
+  speed.addEventListener('input', () => {
+    prefs.speed = +speed.value;
+    $('speedOut').textContent = prefs.speed.toFixed(2).replace(/\.?0+$/, '') + '×';
+    savePrefs();
+  });
+
+  const link = $('linkRange');
+  link.addEventListener('input', () => {
+    prefs.links = +link.value;
+    $('linkOut').textContent = Math.round(prefs.links * 100) + '%';
+    updateLineOpacity();
+    engine.lastEdgeRebuild = -1; // topology distance changed
+    savePrefs();
+  });
+
+  $('connToggle').addEventListener('change', (e) => {
+    prefs.connections = e.target.checked;
+    network.visible = prefs.connections;
+    engine.lastEdgeRebuild = -1;
+    engine.needsRender = true;
+    savePrefs();
+  });
+
+  $('rotateToggle').addEventListener('change', (e) => {
+    prefs.autoRotate = e.target.checked;
+    savePrefs();
+  });
+
+  $('autoToggle').addEventListener('change', (e) => {
+    prefs.autoMorph = e.target.checked;
+    if (prefs.autoMorph) engine.nextCycleAt = engine.simTime + 1.5;
+    savePrefs();
+  });
+
+  $('waveToggle').addEventListener('change', (e) => {
+    prefs.ambientWave = e.target.checked;
+    waveGroup.visible = prefs.ambientWave;
+    engine.needsRender = true;
+    savePrefs();
+  });
+
+  $('densityLow').addEventListener('click', () => setDensity('low'));
+  $('densityStd').addEventListener('click', () => setDensity('standard'));
+  $('densityHigh').addEventListener('click', () => setDensity('high'));
+
+  // mobile controls drawer
+  const inspector = $('inspector');
+  const scrim = $('scrim');
+  const closeDrawer = () => { inspector.classList.remove('open'); scrim.classList.remove('show'); };
+  $('drawerBtn').addEventListener('click', () => {
+    inspector.classList.add('open');
+    scrim.classList.add('show');
+  });
+  $('drawerGrip').addEventListener('click', closeDrawer);
+  $('drawerGrip').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeDrawer(); }
+  });
+  scrim.addEventListener('click', closeDrawer);
+
+  // use cases
+  $('useToggle').addEventListener('click', () => {
+    const open = $('useToggle').getAttribute('aria-expanded') === 'true';
+    $('useToggle').setAttribute('aria-expanded', String(!open));
+  });
+
+  // focus session
+  $('focusTopBtn').addEventListener('click', () => {
+    if (focusState.state === 'idle') focusStart(); else focusStop();
+  });
+  $('focusStartBtn').addEventListener('click', focusStart);
+  $('focusPauseBtn').addEventListener('click', focusPauseToggle);
+  $('focusResetBtn').addEventListener('click', focusStop);
+  $('focusEndBtn').addEventListener('click', focusStop);
+  $('calmWaveBtn').addEventListener('click', () => setCalmScene('wave'));
+  $('calmWebBtn').addEventListener('click', () => setCalmScene('web'));
+
+  // keyboard shortcuts (never while typing in a field)
+  window.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented) return;
+    const el = e.target;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
+               el.tagName === 'SELECT' || el.isContentEditable)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === ' ' || e.code === 'Space') {
+      if (el && el.tagName === 'BUTTON') return; // let a focused button handle Space
+      e.preventDefault();
+      togglePause();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepPreset(1);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepPreset(-1);
+    } else if (e.key === 'f' || e.key === 'F') {
+      toggleFullscreen();
+    }
+  });
+
+  // A mouse click moves focus onto the clicked button, which would make a
+  // later Space press re-trigger that button instead of pausing the scene.
+  // Blur after real mouse clicks only — keyboard activation (detail 0) keeps
+  // focus so button activation stays accessible.
+  document.addEventListener('click', (e) => {
+    if (e.detail > 0) {
+      const b = e.target instanceof Element ? e.target.closest('button') : null;
+      if (b) b.blur();
+    }
+  }, true);
+
+  // mouse / touch parallax (original mouse response)
+  window.addEventListener('pointermove', (e) => {
+    pointerX = ((e.clientX / innerWidth) - 0.5) * 5;
+    pointerY = -((e.clientY / innerHeight) - 0.5) * 3;
+  }, { passive: true });
+
+  // resize / orientation (debounced)
+  let resizeTimer = null;
+  const onResize = () => {
+    if (!renderer) return;
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dprCap()));
+    renderer.setSize(innerWidth, innerHeight);
+    particleMaterial.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+    engine.needsRender = true;
+  };
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(onResize, 120);
+  });
+  window.addEventListener('orientationchange', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(onResize, 200);
+  });
+
+  // pause-heavy work while hidden is automatic (rAF stops); on return,
+  // the clamped clock delta prevents any time jump.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) engine.needsRender = true;
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    const fs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    $('fsTopBtn').setAttribute('aria-pressed', String(fs));
+    $('fsBtn').setAttribute('aria-pressed', String(fs));
+  });
+}
+
+// ======================================
+// BOOT
+// ======================================
+
+function boot() {
+  if (!webglSupported()) { showFallback('webgl'); return; }
+  try {
+    createRenderer();
+  } catch (err) {
+    console.warn('Renderer failed', err);
+    showFallback('init');
+    return;
+  }
+  try {
+    allocateParticles(DENSITIES[prefs.density]);
+    buildScene();
+  } catch (err) {
+    console.warn('Scene failed', err);
+    showFallback('init');
+    return;
+  }
+
+  renderer.domElement.setAttribute('aria-label', 'Interactive 3D particle stage');
+  applyTheme(prefs.theme);
+  buildLibrary();
+  wireEvents();
+  syncControls();
+  engine.fpsAt = performance.now();
+  startLoop();
+  runLoader();
+}
+
+boot();
+
+// Minimal debug/testing hook — references only, no secrets.
+// Used by automated checks to inspect engine state and benchmark the
+// connection-graph rebuild against the legacy all-pairs scan.
+window.__PE = { engine, prefs, PRESETS, rebuildEdges };
 </script>
 </body>
 </html>
